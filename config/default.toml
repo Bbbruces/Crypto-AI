@@ -46,6 +46,13 @@ max_price_deviation_bps = 300.0  # quote vs. laatste candle close
 gas_reserve_sol = 0.05      # wordt nooit verkocht, voor transactiekosten
 max_priority_lamports = 1000000
 
+[notifications]
+# Discord: zet de webhook-URL in de env-variabele DISCORD_WEBHOOK_URL (nooit in dit bestand).
+enabled = true
+on_regime_change = true
+summary_every_bars = 6     # 6 x 4h = dagelijks overzicht
+mention = ""               # bv. "<@jouw-user-id>" om gepingd te worden bij noodstop/crash/circuit breaker
+
 [llm]
 enabled = false
 model = "claude-opus-5-5"

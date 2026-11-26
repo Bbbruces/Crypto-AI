@@ -79,6 +79,14 @@ class LLMConfig:
 
 
 @dataclass
+class NotificationsConfig:
+    enabled: bool = True          # only active when DISCORD_WEBHOOK_URL is set
+    on_regime_change: bool = True
+    summary_every_bars: int = 6   # 6 x 4h = daily
+    mention: str = ""             # e.g. "<@123456789>" or "<@&roleid>" for critical alerts
+
+
+@dataclass
 class Config:
     market: MarketConfig = field(default_factory=MarketConfig)
     strategies: StrategiesConfig = field(default_factory=StrategiesConfig)
@@ -87,6 +95,7 @@ class Config:
     execution: ExecutionConfig = field(default_factory=ExecutionConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     solana: SolanaConfig = field(default_factory=SolanaConfig)
+    notifications: NotificationsConfig = field(default_factory=NotificationsConfig)
 
 
 def _merge(obj: Any, data: dict[str, Any]) -> Any:

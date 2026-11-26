@@ -112,6 +112,19 @@ def cmd_wallet(args) -> None:
     print(f"USDC: {rpc.token_balance(owner, cfg.solana.quote_mint):.2f}")
 
 
+def cmd_notify_test(args) -> None:
+    from .notify import notifier_from_env
+
+    cfg = load_config(args.config)
+    notifier = notifier_from_env(cfg.notifications.mention)
+    if not notifier.enabled:
+        raise SystemExit("DISCORD_WEBHOOK_URL is not set. In Discord: Channel settings -> Integrations -> "
+                         "Webhooks -> New webhook -> Copy URL, then: export DISCORD_WEBHOOK_URL='...'")
+    ok = notifier.send("✅ Crypto-AI testmelding", "Discord-meldingen werken.",
+                       fields={"Markt": cfg.market.symbol, "Timeframe": cfg.market.timeframe})
+    print("sent" if ok else "FAILED (see log)")
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(prog="crypto-ai", description="Multi-agent quant crypto trading")
@@ -141,6 +154,10 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--iterations", type=int, help="stop after N bars (default: run forever)")
     p.add_argument("--poll", type=int, default=60, help="seconds between data polls")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("notify-test", help="send a test message to the Discord webhook")
+    p.add_argument("--config")
+    p.set_defaults(func=cmd_notify_test)
 
     p = sub.add_parser("wallet", help="Solana bot wallet: new | show | export")
     p.add_argument("action", choices=["new", "show", "export"])

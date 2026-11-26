@@ -17,6 +17,7 @@ from pathlib import Path
 from .config import Config
 from .data import fetch_geckoterminal, load_ohlcv
 from .execution import Broker, PaperBroker
+from .notify import notifier_from_env
 from .orchestrator import Orchestrator
 
 log = logging.getLogger(__name__)
@@ -53,35 +54,62 @@ def _latest_closed(cfg: Config, bars: int, run_dir: Path):
 
 
 def run_forward(cfg: Config, run_dir: Path, iterations: int | None = None, poll_seconds: int = 60) -> None:
+    notifier = notifier_from_env(cfg.notifications.mention) if cfg.notifications.enabled else None
     broker = build_broker(cfg)
-    orch = Orchestrator(cfg, broker=broker, journal_path=run_dir / "journal.jsonl")
+    orch = Orchestrator(cfg, broker=broker, journal_path=run_dir / "journal.jsonl", notifier=notifier)
+    label = f"{cfg.market.symbol} {cfg.market.timeframe} ({cfg.execution.mode})"
+    try:
+        _loop(cfg, orch, run_dir, iterations, poll_seconds, notifier, label)
+    except KeyboardInterrupt:
+        if notifier:
+            notifier.send(f"⏹️ Bot gestopt: {label}", "Handmatig gestopt (Ctrl+C).")
+        raise
+    except Exception as exc:
+        if notifier:
+            notifier.send(f"💥 Bot gecrasht: {label}", f"{type(exc).__name__}: {exc}"[:1500],
+                          level="error", mention=True)
+        raise
+
+
+def _loop(cfg, orch, run_dir, iterations, poll_seconds, notifier, label) -> None:
     bars = max(orch.warmup, cfg.strategies.lookback_window) + 50
     stop_file = run_dir / "STOP"
     log.info("mode=%s market=%s %s; kill switch: touch %s", cfg.execution.mode, cfg.market.symbol,
              cfg.market.timeframe, stop_file)
+    if notifier:
+        notifier.send(f"▶️ Bot gestart: {label}", f"Noodstop: `touch {stop_file}`")
     last_bar = None
     done = 0
+    failures = 0
     while iterations is None or done < iterations:
         if stop_file.exists():
             log.warning("STOP file found, halting")
+            if notifier:
+                notifier.send(f"⏹️ Noodstop geactiveerd: {label}", "STOP-bestand gevonden; de bot is gestopt.",
+                              level="warning", mention=True)
             return
         try:
             df = _latest_closed(cfg, bars, run_dir)
+            failures = 0
         except Exception as exc:  # transient data errors should not kill the loop
             log.warning("market data unavailable: %s", exc)
             df = None
+            failures += 1
+            if failures == 5 and notifier:
+                notifier.send("⚠️ Geen marktdata", f"5 keer achter elkaar mislukt: {exc}"[:1500], level="warning")
         if df is not None and len(df) and df.index[-1] != last_bar:
             if last_bar is None:
                 # Warm the agents' internal state (performance, vol, regime) on history
-                # without trading, then act on the latest bar only.
+                # without trading or notifying, then act on the latest bar only.
                 real_broker, orch.execution.broker = orch.execution.broker, PaperBroker(0.0)
-                if orch.llm is not None:
-                    orch.llm.active = False
+                quiet = [a for a in (orch.llm, orch.notifier) if a is not None]
+                for agent in quiet:
+                    agent.active = False
                 for i in range(orch.warmup, len(df) - 1):
                     orch.step(df.iloc[: i + 1])
                 orch.execution.broker = real_broker
-                if orch.llm is not None:
-                    orch.llm.active = True
+                for agent in quiet:
+                    agent.active = True
             last_bar = df.index[-1]
             state = orch.step(df)
             log.info("%s price=%.4f equity=%.2f regime=%s target=%.2f exposure=%.2f",

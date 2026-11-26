@@ -26,6 +26,10 @@ class ExecutionAgent(Agent):
         # always allow going fully flat; otherwise skip small rebalances to save fees
         if abs(target - current) < self.threshold and not (target == 0.0 and current != 0.0):
             return
+        rejections = getattr(self.broker, "rejections", None)
+        n_before = len(rejections) if rejections is not None else 0
         fill = self.broker.rebalance(target * equity / price, price)
         if fill:
             self.emit("fill", fill, msg.timestamp)
+        elif rejections is not None and len(rejections) > n_before:
+            self.emit("rejected", {"reason": rejections[-1]}, msg.timestamp)

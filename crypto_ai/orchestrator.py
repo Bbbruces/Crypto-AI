@@ -19,8 +19,8 @@ from typing import Any
 
 import pandas as pd
 
-from .agents import (ExecutionAgent, LLMAnalystAgent, Message, MessageBus, PortfolioAgent, RegimeAgent,
-                     RiskAgent, SignalAgent)
+from .agents import (ExecutionAgent, LLMAnalystAgent, Message, MessageBus, NotifierAgent, PortfolioAgent,
+                     RegimeAgent, RiskAgent, SignalAgent)
 from .config import Config, bars_per_year
 from .execution import Broker, PaperBroker
 from .strategies import build_strategies
@@ -28,7 +28,8 @@ from .strategies import build_strategies
 
 class Orchestrator:
     def __init__(self, cfg: Config, broker: Broker | None = None,
-                 journal_path: Path | None = None, llm_client: Any | None = None):
+                 journal_path: Path | None = None, llm_client: Any | None = None,
+                 notifier: Any | None = None):
         self.cfg = cfg
         self.bus = MessageBus(journal_path=journal_path)
         self.broker = broker or PaperBroker(cfg.execution.initial_cash, cfg.execution.fee_bps,
@@ -50,6 +51,11 @@ class Orchestrator:
         self.risk = RiskAgent(self.bus, bars_per_year(cfg.market.timeframe), r.target_annual_vol,
                               r.max_leverage, r.allow_short, r.max_drawdown, r.cooldown_bars)
         self.execution = ExecutionAgent(self.bus, self.broker, r.rebalance_threshold)
+        self.notifier: NotifierAgent | None = None
+        if notifier is not None and getattr(notifier, "enabled", False) and cfg.notifications.enabled:
+            n = cfg.notifications
+            self.notifier = NotifierAgent(self.bus, notifier, cfg.market.symbol,
+                                          n.on_regime_change, n.summary_every_bars)
         self._history: pd.DataFrame | None = None
 
     @property
@@ -72,7 +78,7 @@ class Orchestrator:
         target = self.bus.collect("target").get("risk")
         alloc = self.bus.collect("allocation").get("portfolio")
         equity = self.broker.equity(price)
-        return {
+        state = {
             "timestamp": ts,
             "price": price,
             "equity": equity,
@@ -81,3 +87,5 @@ class Orchestrator:
             "raw": alloc.payload["raw_exposure"] if alloc else 0.0,
             "regime": alloc.payload["regime"] if alloc else None,
         }
+        self.bus.publish(Message("status", "orchestrator", state, ts))
+        return state

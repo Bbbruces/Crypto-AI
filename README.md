@@ -97,6 +97,32 @@ crypto-ai run --mode live --llm # met de Claude-analist (zet ANTHROPIC_API_KEY)
 De bot reageert op elke nieuw gesloten 4h-candle. **Noodstop:** maak een bestand `STOP` in de
 run-map (het pad staat in de eerste logregel); de bot stopt dan direct.
 
+### Discord-meldingen
+
+1. In Discord: *Kanaalinstellingen → Integraties → Webhooks → Nieuwe webhook → Webhook-URL kopiëren*.
+2. Zet de URL in een env-variabele (niet in de config of repo; wie de URL heeft kan in je kanaal posten):
+   ```bash
+   export DISCORD_WEBHOOK_URL='https://discord.com/api/webhooks/...'
+   crypto-ai notify-test
+   ```
+3. Start de bot zoals gewoonlijk; meldingen gaan automatisch aan zodra de variabele gezet is.
+
+| Melding | Wanneer |
+|---|---|
+| 🟢 / 🔴 BUY / SELL | Elke swap, met prijs, waarde, route, price impact en (live) een Solscan-link |
+| ⚠️ Trade geweigerd | Een veiligheidslimiet blokkeerde een swap (price impact, afwijkende quote) |
+| 🛑 Circuit breaker | Drawdown-limiet geraakt: alles naar USDC (met ping) |
+| 🧠 Claude-analist | Advies om te verlagen of te blokkeren |
+| 🔄 Regime | Marktregime wisselt (trend / range / high_vol) |
+| 📊 Status | Periodiek overzicht: equity, positie, regime (standaard dagelijks) |
+| ▶️ ⏹️ 💥 | Bot gestart, gestopt/noodstop, gecrasht (met ping) |
+
+Wil je gepingd worden bij kritieke meldingen? Zet in `config/local.toml`:
+```toml
+[notifications]
+mention = "<@jouw-discord-user-id>"   # Discord: Instellingen → Geavanceerd → Ontwikkelaarsmodus, dan rechtsklik op jezelf → ID kopiëren
+```
+
 ### Veiligheidslimieten (`[solana]` in `config/default.toml`)
 
 | Instelling | Standaard | Betekenis |
@@ -114,7 +140,8 @@ Zet aanpassingen in `config/local.toml` (staat in `.gitignore`) en start met `--
 
 ```
 crypto_ai/
-  agents/        message bus + alle agenten
+  agents/        message bus + alle agenten (incl. notifier)
+  notify/        Discord-webhook
   strategies/    quant-strategieën (causaal; elke strategie wordt getest op look-ahead)
   solana/        wallet, RPC, Jupiter-client, SolanaBroker
   data/          GeckoTerminal, CSV, synthetische data
@@ -128,4 +155,4 @@ crypto_ai/
 - Meerdere tokens tegelijk (SOL, JUP, JTO, …) met allocatie over de portefeuille
 - Walk-forward-validatie zodra er meer historie is (of een eigen data-archief opbouwen)
 - On-chain signalen: DEX-volume, liquiditeit, funding op Drift
-- Monitoring/alerts (bijv. Telegram) en een dashboard
+- Dashboard voor equity curve en agent-beslissingen
