@@ -32,6 +32,8 @@ def _apply_overrides(cfg, args) -> None:
                 cfg.market.source = "csv"
     if getattr(args, "llm", False):
         cfg.llm.enabled = True
+    if getattr(args, "champion", None):
+        cfg.strategies.champion_file = args.champion
     if getattr(args, "strategies", None):
         cfg.strategies.enabled = args.strategies.split(",")
 
@@ -125,6 +127,41 @@ def cmd_notify_test(args) -> None:
     print("sent" if ok else "FAILED (see log)")
 
 
+def cmd_tournament(args) -> None:
+    from .config import bars_per_year
+    from .research.simulate import SimConfig
+    from .research.tournament import Tournament, TournamentConfig, null_universe
+    from .research.universe import DEFAULT_TOKENS, load_universe
+
+    cfg = load_config(args.config)
+    tf = args.timeframe or cfg.market.timeframe
+    if args.synthetic:
+        from .data import synthetic_ohlcv
+        universe = {f"SYN{i}": synthetic_ohlcv(2000, tf, seed=i) for i in range(6)}
+    else:
+        universe = load_universe(args.tokens.split(",") if args.tokens else DEFAULT_TOKENS, tf)
+    if args.null:
+        universe = null_universe(universe)
+    sim = SimConfig(bars_per_year=bars_per_year(tf), target_vol=cfg.risk.target_annual_vol,
+                    max_leverage=cfg.risk.max_leverage, allow_short=cfg.risk.allow_short,
+                    band=cfg.risk.rebalance_threshold,
+                    cost_bps=cfg.execution.fee_bps + cfg.execution.slippage_bps)
+    tcfg = TournamentConfig(generations=args.generations, seed=args.seed, workers=args.workers)
+    out = _run_dir(args.out)
+    out = out.rename(out.parent / f"tournament-{out.name}{'-null' if args.null else ''}")
+    t = Tournament(universe, sim, tcfg, out)
+    print(f"universe: {', '.join(f'{s}({len(d)})' for s, d in universe.items())} | {tf} | "
+          f"{len(t.evaluated) or 'all'} agents | cuts {t.cuts[0]:%Y-%m-%d} / {t.cuts[1]:%Y-%m-%d}")
+    champ = t.run()
+    final = t.finalize(champ)
+    t.save(final)
+    from .research.report import print_summary, write_markdown
+
+    write_markdown(t, final, out / "report.md")
+    print_summary(t, final)
+    print(f"\nresults: {out}")
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(prog="crypto-ai", description="Multi-agent quant crypto trading")
@@ -143,6 +180,7 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--strategies", help=f"comma separated subset of: {','.join(REGISTRY)}")
         p.add_argument("--llm", action="store_true", help="enable the Claude analyst agent")
         p.add_argument("--out", default="runs")
+        p.add_argument("--champion", help="champion.json from a tournament")
 
     common(p := sub.add_parser("backtest", help="replay history through the agent network"))
     p.set_defaults(func=cmd_backtest)
@@ -154,6 +192,18 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--iterations", type=int, help="stop after N bars (default: run forever)")
     p.add_argument("--poll", type=int, default=60, help="seconds between data polls")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("tournament", help="evolve 70 theory-based agents and pick a champion")
+    p.add_argument("--config")
+    p.add_argument("--timeframe")
+    p.add_argument("--tokens", help="comma separated Solana tokens (default: built-in universe)")
+    p.add_argument("--generations", type=int, default=15)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--null", action="store_true", help="run on shuffled noise: shows how much is luck")
+    p.add_argument("--synthetic", action="store_true", help="offline smoke test on synthetic data")
+    p.add_argument("--out", default="runs")
+    p.set_defaults(func=cmd_tournament)
 
     p = sub.add_parser("notify-test", help="send a test message to the Discord webhook")
     p.add_argument("--config")

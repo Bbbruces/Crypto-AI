@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -34,12 +35,17 @@ class Orchestrator:
         self.bus = MessageBus(journal_path=journal_path)
         self.broker = broker or PaperBroker(cfg.execution.initial_cash, cfg.execution.fee_bps,
                                             cfg.execution.slippage_bps)
-        self.strategies = build_strategies(cfg.strategies.enabled)
+        specs: list = list(cfg.strategies.enabled)
+        weighting = cfg.portfolio.weighting
+        if cfg.strategies.champion_file:
+            champ = json.loads(Path(cfg.strategies.champion_file).read_text())
+            specs, weighting = champ["strategies"], champ.get("weighting", weighting)
+        self.strategies = build_strategies(specs)
         self.signal_agents = [SignalAgent(self.bus, s, cfg.strategies.lookback_window)
                               for s in self.strategies]
         self.regime = RegimeAgent(self.bus)
         self.portfolio = PortfolioAgent(self.bus, cfg.portfolio.perf_halflife,
-                                        cfg.portfolio.min_weight, cfg.portfolio.regime_tilt)
+                                        cfg.portfolio.min_weight, cfg.portfolio.regime_tilt, weighting)
         # The analyst subscribes to "allocation" before the risk agent, so fresh
         # advice is available when the risk agent sizes the same bar.
         self.llm: LLMAnalystAgent | None = None

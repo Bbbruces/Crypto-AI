@@ -28,6 +28,7 @@ class StrategiesConfig:
         default_factory=lambda: ["momentum", "mean_reversion", "breakout", "trend_ma"]
     )
     lookback_window: int = 300
+    champion_file: str = ""   # tournament output; overrides `enabled` when set
 
 
 @dataclass
@@ -35,6 +36,7 @@ class PortfolioConfig:
     perf_halflife: int = 168
     min_weight: float = 0.05
     regime_tilt: float = 0.5
+    weighting: str = "adaptive"  # adaptive (performance + regime) | equal
 
 
 @dataclass

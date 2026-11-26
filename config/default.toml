@@ -13,11 +13,13 @@ bars = 20000              # GeckoTerminal gratis: max ~180 dagen tot ~1 jaar ter
 [strategies]
 enabled = ["momentum", "mean_reversion", "breakout", "trend_ma"]
 lookback_window = 300      # aantal bars dat elke signaal-agent per cyclus ziet
+champion_file = ""         # pad naar champion.json uit `crypto-ai tournament` (overschrijft enabled)
 
 [portfolio]
 perf_halflife = 168        # bars, voor exponentieel gewogen strategie-prestatie
 min_weight = 0.05          # elke strategie houdt een minimale stem
 regime_tilt = 0.5          # 0 = regime negeren, 1 = volledig regime-gestuurd
+weighting = "adaptive"     # adaptive | equal (champion.json zet dit op equal, zoals getest)
 
 [risk]
 target_annual_vol = 0.40

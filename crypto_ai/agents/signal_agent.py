@@ -12,11 +12,11 @@ class SignalAgent(Agent):
     def __init__(self, bus: MessageBus, strategy: Strategy, lookback: int):
         self.strategy = strategy
         self.lookback = lookback
-        self.name = f"signal:{strategy.name}"
+        self.name = f"signal:{strategy.label}"
         super().__init__(bus)
 
     def handle(self, msg: Message) -> None:
         history = msg.payload["history"].iloc[-self.lookback:]
-        self.emit("signal", {"strategy": self.strategy.name,
+        self.emit("signal", {"strategy": self.strategy.label,
                              "value": self.strategy.latest(history),
                              "affinity": self.strategy.regime_affinity}, msg.timestamp)

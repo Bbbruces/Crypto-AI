@@ -21,10 +21,11 @@ class PortfolioAgent(Agent):
     subscribes = ("combine",)
 
     def __init__(self, bus: MessageBus, halflife: int = 168, min_weight: float = 0.05,
-                 regime_tilt: float = 0.5):
+                 regime_tilt: float = 0.5, weighting: str = "adaptive"):
         self.alpha = 1 - math.exp(math.log(0.5) / halflife)
         self.min_weight = min_weight
         self.regime_tilt = regime_tilt
+        self.weighting = weighting
         self.prev_signal: dict[str, float] = {}
         self.mean: dict[str, float] = {}
         self.var: dict[str, float] = {}
@@ -60,6 +61,14 @@ class PortfolioAgent(Agent):
             self.prev_signal[name] = m.payload["value"]
 
         if not names:
+            return
+        if self.weighting == "equal":
+            w = np.full(len(names), 1 / len(names))
+            combined = float(np.clip(np.dot(w, values), -1, 1))
+            self.emit("allocation", {"raw_exposure": combined, "regime": regime,
+                                     "weights": dict(zip(names, map(float, w))),
+                                     "signals": dict(zip(names, map(float, values))),
+                                     "sharpe": {n: float(self.sharpe(n)) for n in names}}, msg.timestamp)
             return
         perf_w = np.array(perf)
         perf_w = perf_w / perf_w.sum() if perf_w.sum() > 0 else np.full(len(names), 1 / len(names))
