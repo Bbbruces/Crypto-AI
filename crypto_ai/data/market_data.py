@@ -55,7 +55,10 @@ def synthetic_ohlcv(bars: int = 4000, timeframe: str = "1h", seed: int = 7,
 def load_csv(path: str | Path) -> pd.DataFrame:
     df = pd.read_csv(path)
     ts_col = next(c for c in df.columns if c.lower() in ("timestamp", "time", "date", "datetime"))
-    df.index = pd.to_datetime(df[ts_col], utc=True, unit="ms" if np.issubdtype(df[ts_col].dtype, np.number) else None)
+    if pd.api.types.is_numeric_dtype(df[ts_col]):
+        df.index = pd.to_datetime(df[ts_col], utc=True, unit="ms")
+    else:
+        df.index = pd.to_datetime(df[ts_col], utc=True)
     df.columns = [c.lower() for c in df.columns]
     return df[COLUMNS].astype(float).sort_index()
 
@@ -86,11 +89,75 @@ def fetch_ccxt_ohlcv(exchange: str, symbol: str, timeframe: str, bars: int,
     return df
 
 
+GECKO_API = "https://api.geckoterminal.com/api/v2"
+_GECKO_TF = {"1m": ("minute", 1), "5m": ("minute", 5), "15m": ("minute", 15), "1h": ("hour", 1),
+             "4h": ("hour", 4), "12h": ("hour", 12), "1d": ("day", 1)}
+_TF_SECONDS = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "12h": 43200, "1d": 86400}
+
+
+def fetch_geckoterminal(network: str, pool: str, timeframe: str, bars: int,
+                        cache_dir: str | Path = "data_cache", max_age_s: float = 600) -> pd.DataFrame:
+    """DEX OHLCV for any pool on any network GeckoTerminal indexes (e.g. network="solana").
+
+    Free API: ~30 requests/minute and limited history, so we page gently and cache.
+    Prices are in USD. Only closed candles are returned.
+    """
+    import time
+
+    from ..solana.http import request_json
+
+    if timeframe not in _GECKO_TF:
+        raise ValueError(f"GeckoTerminal supports {sorted(_GECKO_TF)}, not {timeframe!r}")
+    unit, agg = _GECKO_TF[timeframe]
+    cache = Path(cache_dir)
+    cache.mkdir(parents=True, exist_ok=True)
+    cache_file = cache / f"gecko_{network}_{pool[:12]}_{timeframe}.csv"
+    cached = load_csv(cache_file) if cache_file.exists() else None
+    if cached is not None and len(cached) >= bars and time.time() - cache_file.stat().st_mtime < max_age_s:
+        return cached.tail(bars)
+
+    rows: dict[int, list[float]] = {}
+    before: int | None = None
+    have_until = int(cached.index[-1].timestamp()) if cached is not None and len(cached) >= bars else None
+    while len(rows) < bars:
+        url = f"{GECKO_API}/networks/{network}/pools/{pool}/ohlcv/{unit}?aggregate={agg}&limit=1000&currency=usd"
+        if before is not None:
+            url += f"&before_timestamp={before}"
+        try:
+            batch = request_json(url, backoff=10.0)["data"]["attributes"]["ohlcv_list"]
+        except RuntimeError as exc:
+            if "HTTP 401" in str(exc) and rows:
+                break  # free tier history limit (~180 days) reached
+            raise
+        if not batch:
+            break
+        for r in batch:
+            rows[int(r[0])] = [float(x) for x in r[1:6]]
+        oldest = min(int(r[0]) for r in batch)
+        if have_until is not None and oldest <= have_until:
+            break  # the rest is in the cache
+        if before is not None and oldest >= before:
+            break
+        before = oldest
+        time.sleep(2.5)
+    df = pd.DataFrame.from_dict(rows, orient="index", columns=COLUMNS).sort_index()
+    df.index = pd.to_datetime(df.index, unit="s", utc=True)
+    if cached is not None:
+        df = pd.concat([cached, df])
+        df = df[~df.index.duplicated(keep="last")].sort_index()
+    closed = df.index + pd.Timedelta(seconds=_TF_SECONDS[timeframe]) <= pd.Timestamp.now(tz="UTC")
+    df = df[closed]
+    df.to_csv(cache_file, index_label="timestamp")
+    return df.tail(bars)
+
+
 def load_ohlcv(cfg: MarketConfig) -> pd.DataFrame:
     if cfg.source == "synthetic":
         return synthetic_ohlcv(cfg.bars, cfg.timeframe)
     if cfg.source == "csv":
         return load_csv(cfg.csv_path).tail(cfg.bars)
+    if cfg.source == "geckoterminal":
+        return fetch_geckoterminal(cfg.network, cfg.pool, cfg.timeframe, cfg.bars)
     if cfg.source == "ccxt":
         return fetch_ccxt_ohlcv(cfg.exchange, cfg.symbol, cfg.timeframe, cfg.bars)
     raise ValueError(f"Unknown data source {cfg.source!r}")

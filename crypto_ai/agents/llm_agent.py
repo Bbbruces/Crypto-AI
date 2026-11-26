@@ -56,6 +56,7 @@ class LLMAnalystAgent(Agent):
         self.interval = interval_bars
         self._client = client
         self._counter = 0
+        self.active = True  # the live loop disables it while warming up on history
         self.history_provider = None  # set by the orchestrator: () -> DataFrame
         super().__init__(bus)
 
@@ -100,6 +101,8 @@ class LLMAnalystAgent(Agent):
         return advice
 
     def handle(self, msg: Message) -> None:
+        if not self.active:
+            return
         self._counter += 1
         if (self._counter - 1) % self.interval:
             return

@@ -12,10 +12,12 @@ DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config" / "default.to
 
 @dataclass
 class MarketConfig:
-    exchange: str = "binance"
-    symbol: str = "BTC/USDT"
-    timeframe: str = "1h"
+    exchange: str = ""
+    symbol: str = "SOL/USDC"
+    timeframe: str = "4h"
     source: str = "synthetic"
+    network: str = "solana"
+    pool: str = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"  # Orca SOL/USDC
     csv_path: str = ""
     bars: int = 4000
 
@@ -42,15 +44,30 @@ class RiskConfig:
     allow_short: bool = False
     max_drawdown: float = 0.25
     cooldown_bars: int = 48
-    rebalance_threshold: float = 0.05
+    rebalance_threshold: float = 0.15
 
 
 @dataclass
 class ExecutionConfig:
     mode: str = "paper"
-    initial_cash: float = 10_000.0
+    initial_cash: float = 1_000.0
     fee_bps: float = 10.0
     slippage_bps: float = 5.0
+
+
+@dataclass
+class SolanaConfig:
+    rpc_url: str = "https://api.mainnet-beta.solana.com"
+    base_mint: str = "So11111111111111111111111111111111111111112"
+    quote_mint: str = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    slippage_bps: int = 50
+    max_trade_usd: float = 100.0
+    max_position_usd: float = 1_000.0
+    min_trade_usd: float = 5.0
+    max_price_impact_pct: float = 0.5
+    max_price_deviation_bps: float = 300.0
+    gas_reserve_sol: float = 0.05
+    max_priority_lamports: int = 1_000_000
 
 
 @dataclass
@@ -69,6 +86,7 @@ class Config:
     risk: RiskConfig = field(default_factory=RiskConfig)
     execution: ExecutionConfig = field(default_factory=ExecutionConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
+    solana: SolanaConfig = field(default_factory=SolanaConfig)
 
 
 def _merge(obj: Any, data: dict[str, Any]) -> Any:

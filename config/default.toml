@@ -1,12 +1,14 @@
 # Standaardconfiguratie. Kopieer naar config/local.toml om aan te passen (staat in .gitignore).
 
 [market]
-exchange = "binance"
-symbol = "BTC/USDT"
-timeframe = "1h"
-source = "synthetic"      # synthetic | ccxt | csv
+symbol = "SOL/USDC"
+timeframe = "4h"
+source = "geckoterminal"  # geckoterminal (DEX-data, elk netwerk) | synthetic | csv | ccxt
+network = "solana"
+pool = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"  # Orca SOL/USDC, diepste pool
+exchange = ""             # alleen voor source = "ccxt"
 csv_path = ""
-bars = 4000
+bars = 20000              # GeckoTerminal gratis: max ~180 dagen tot ~1 jaar terug
 
 [strategies]
 enabled = ["momentum", "mean_reversion", "breakout", "trend_ma"]
@@ -23,13 +25,26 @@ max_leverage = 1.0
 allow_short = false        # spot: alleen long
 max_drawdown = 0.25        # circuit breaker
 cooldown_bars = 48
-rebalance_threshold = 0.05 # min. wijziging in positie (fractie equity) om te handelen
+rebalance_threshold = 0.15 # no-trade band: pas handelen als de positie >15% van equity afwijkt (DEX-kosten!)
 
 [execution]
-mode = "paper"             # paper | live
-initial_cash = 10000.0
-fee_bps = 10.0
+mode = "paper"             # paper | dry_run (echte Jupiter-quotes, niets getekend) | live
+initial_cash = 1000.0
+fee_bps = 10.0             # DEX-poolfee + priority fee (backtest; Jupiter SOL/USDC is in de praktijk vaak goedkoper)
 slippage_bps = 5.0
+
+[solana]
+rpc_url = "https://api.mainnet-beta.solana.com"
+base_mint = "So11111111111111111111111111111111111111112"   # SOL
+quote_mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"  # USDC
+slippage_bps = 50
+max_trade_usd = 100.0       # max per swap; grotere rebalances worden over bars verdeeld
+max_position_usd = 1000.0   # harde bovengrens op de SOL-positie
+min_trade_usd = 5.0
+max_price_impact_pct = 0.5
+max_price_deviation_bps = 300.0  # quote vs. laatste candle close
+gas_reserve_sol = 0.05      # wordt nooit verkocht, voor transactiekosten
+max_priority_lamports = 1000000
 
 [llm]
 enabled = false

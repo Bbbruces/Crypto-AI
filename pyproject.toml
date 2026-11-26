@@ -11,10 +11,11 @@ requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "pandas>=2.1"]
 
 [project.optional-dependencies]
+solana = ["solders>=0.21"]
 exchange = ["ccxt>=4.3"]
 llm = ["anthropic>=2.0"]
 dev = ["pytest>=8"]
-all = ["ccxt>=4.3", "anthropic>=2.0", "pytest>=8"]
+all = ["solders>=0.21", "anthropic>=2.0", "pytest>=8"]
 
 [project.scripts]
 crypto-ai = "crypto_ai.cli:main"

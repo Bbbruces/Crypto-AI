@@ -1,128 +1,131 @@
-# Crypto-AI — multi-agent quant trading voor crypto
+# Crypto-AI — multi-agent quant trading op Solana
 
-Een netwerk van gespecialiseerde agenten dat kwantitatieve strategieën combineert tot één
-risicogestuurde handelsbeslissing. Dezelfde code draait in **backtest**, **paper trading** en
-(optioneel) **live**, dus wat je test is wat je handelt.
+Een netwerk van gespecialiseerde agenten combineert kwantitatieve strategieën tot één
+risicogestuurde beslissing. Die beslissing voert het uit als swap op Solana via de
+**Jupiter**-aggregator, vanuit een eigen bot-wallet die je in **Phantom** kunt bekijken.
+Geen centrale exchange, geen account, geen KYC.
 
-> ⚠️ Dit is onderzoekssoftware, geen financieel advies. Standaard wordt er **niets** echt
-> verhandeld. Een goede backtest is geen garantie voor toekomstig rendement.
+Dezelfde code draait in **backtest**, **paper**, **dry-run** (echte quotes, niets getekend) en **live**.
+
+> ⚠️ Onderzoekssoftware, geen financieel advies. Standaard wordt er **niets** verhandeld.
+> Begin met dry-run, en zet live alleen een bedrag op de wallet dat je kunt missen.
 
 ## Het agentennetwerk
 
 ```
-bar ──► signal-agenten (1 per strategie) ──┐
-    └─► regime-agent ──────────────────────┤
-                                           ▼
-                                   portfolio-agent ──► allocation
+candle ─► signal-agenten (1 per strategie) ─┐
+       └► regime-agent ─────────────────────┤
+                                            ▼
+                                    portfolio-agent ─► allocation
                                                           │
                      Claude-analist (optioneel) ◄─────────┤
                               │ advice                    ▼
-                              └────────────────────► risk-agent ──► target
-                                                                      │
-                                              execution-agent ◄───────┘ ──► fill
+                              └────────────────────► risk-agent ─► target
+                                                                     │
+                                  execution-agent ─► Jupiter-swap ◄──┘
 ```
-
-Agenten roepen elkaar nooit direct aan; ze communiceren via een **message bus** met topics.
-Elk bericht (behalve ruwe koersdata) wordt naar `journal.jsonl` geschreven, zodat je elke
-beslissing achteraf kunt herleiden.
 
 | Agent | Rol |
 |---|---|
-| **Signal-agenten** | Elk draait één quant-strategie en geeft een signaal in [-1, 1]. |
-| **Regime-agent** | Classificeert de markt als `trend`, `range` of `high_vol` (Kaufman efficiency ratio + volatiliteitspercentiel). |
-| **Portfolio-agent** | Meta-allocator: weegt strategieën op hun recente (exponentieel gewogen) Sharpe én hun geschiktheid voor het huidige regime. |
-| **Claude-analist** *(optioneel)* | Beoordeelt periodiek de voorgestelde positie en geeft gestructureerd advies (`approve`/`reduce`/`veto`). Kan risico **alleen verlagen**, nooit verhogen. Valt de API weg, dan draait het systeem gewoon door. |
-| **Risk-agent** | Heeft het laatste woord: volatility targeting, max. leverage, long-only, haircut bij hoge vol, en een drawdown-circuit breaker. |
-| **Execution-agent** | Zet de doelpositie om in orders (paper broker of ccxt), met een drempel om onnodige fees te voorkomen. |
+| **Signal-agenten** | Elk één quant-strategie → signaal in [-1, 1]: momentum, mean reversion, Donchian-breakout, EMA-trend. |
+| **Regime-agent** | `trend` / `range` / `high_vol` (Kaufman efficiency ratio + volatiliteitspercentiel). |
+| **Portfolio-agent** | Weegt strategieën op recente prestatie (EWMA-Sharpe) en geschiktheid voor het regime. |
+| **Claude-analist** *(optioneel)* | Beoordeelt periodiek de voorgestelde positie; kan risico **alleen verlagen**. |
+| **Risk-agent** | Laatste woord: volatility targeting, long-only, haircut bij hoge vol, drawdown-circuit breaker. |
+| **Execution-agent** | Rebalancet alleen als de positie meer dan 15% afwijkt (no-trade band, scheelt kosten). |
 
-### Strategieën
-
-| Naam | Type | Werkt het best in |
-|---|---|---|
-| `momentum` | Time-series momentum over meerdere horizons, vol-genormaliseerd | trend |
-| `mean_reversion` | Bollinger z-score fade | range |
-| `breakout` | Donchian channel breakout (turtle-stijl) | trend / high vol |
-| `trend_ma` | Snelle/trage EMA-spread | trend |
-
-Een nieuwe strategie toevoegen = een klasse met een `signals(df) -> Series` methode in
-`crypto_ai/strategies/library.py` en registreren in `REGISTRY`. De test
-`test_no_lookahead` controleert automatisch dat je strategie geen toekomstige data gebruikt.
+Alle berichten worden gelogd in `runs/<tijd>/journal.jsonl`, dus elke beslissing is te herleiden.
 
 ## Installatie
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[all]"      # of: ".[dev]" zonder ccxt/anthropic
+pip install -e ".[all]"
 pytest
 ```
 
-## Gebruik
+## Backtesten op echte Solana-data
+
+Koersdata komen van GeckoTerminal (DEX-pools, gratis; ±180 dagen op 1h, ±1 jaar op 4h/1d).
 
 ```bash
-# Backtest op synthetische data (offline)
-crypto-ai backtest
-
-# Backtest op echte Binance-data (publiek, geen API-key nodig)
-crypto-ai backtest --source ccxt --symbol ETH/USDT --timeframe 4h --bars 3000
-
-# Elke strategie los vs. het ensemble
-crypto-ai compare --source ccxt --symbol BTC/USDT
-
-# Eigen CSV (kolommen: timestamp, open, high, low, close, volume)
-crypto-ai backtest --csv data/btc.csv
-
-# Forward paper trading op live koersen (geen echte orders)
-crypto-ai run --symbol BTC/USDT --timeframe 1h
-
-# Met de Claude-analist erbij
-export ANTHROPIC_API_KEY=...
-crypto-ai run --llm
+crypto-ai compare                    # elke strategie los vs. ensemble, SOL/USDC 4h
+crypto-ai backtest --timeframe 1h
+crypto-ai backtest --pool <pooladres> --symbol JUP/USDC   # andere pool op Solana
 ```
 
-Resultaten (equity curve + journal) komen in `runs/<tijdstip>/`.
+**Resultaten SOL/USDC (dec 2025 – nov 2026, 4h, long-only):**
 
-### Live handelen
+| Kosten per trade | Ensemble | Sharpe | Max DD | Buy & hold |
+|---|---|---|---|---|
+| 8 bps | +8,5% | 1,00 | 8,0% | −19,0% (DD 47%) |
+| 15 bps (standaard) | +6,4% | 0,77 | 8,6% | −19,0% |
+| 25 bps | +3,5% | 0,45 | 9,6% | −19,0% |
 
-Pas na uitgebreid paper traden. Zet `BINANCE_API_KEY` / `BINANCE_API_SECRET` (of
-`<EXCHANGE>_API_KEY`) en start met `crypto-ai run --live`. Standaard gaat dat naar de
-**testnet** van de exchange; `--mainnet` is nodig voor echt geld, en je moet expliciet bevestigen.
+Eerlijke kanttekeningen hierbij: dit is één jaar, één coin, en een dalende markt. De winst
+komt grotendeels doordat het systeem weinig blootstelling had (gemiddeld ±14%), en in een
+stijgende markt zal het fors achterblijven bij buy & hold. Op 1h vreten de kosten de
+edge op. Dit is **geen** bewijs dat de strategie werkt; daarvoor is langere forward-testing nodig.
 
-## Configuratie
+## Wallet opzetten (eenmalig)
 
-Alle parameters staan in `config/default.toml`. Maak een `config/local.toml` (staat in
-`.gitignore`) met alleen de waarden die je wilt aanpassen en gebruik `--config config/local.toml`.
+De bot moet zelf transacties kunnen tekenen en heeft dus een eigen private key nodig. Phantom
+kan niet automatisch goedkeuren.
 
-## Belangrijke kanttekeningen
+```bash
+crypto-ai wallet new      # maakt ~/.config/crypto-ai/bot-keypair.json (chmod 600), toont het adres
+```
 
-- **Synthetische data** dient alleen om de machinerie te testen; de resultaten zeggen niets over
-  echte markten. Test altijd op echte historische data, over meerdere coins en periodes.
-- **Overfitting** is het grootste risico in quant trading. Tune parameters op één periode en
-  valideer op een andere (walk-forward). Wantrouw resultaten die te mooi zijn.
-- **Backtests met de LLM-agent zijn onbetrouwbaar**: het model kan "weten" hoe een historische
-  periode afliep. Beoordeel die agent alleen forward (paper trading). Daarom staat hij standaard uit.
-- Fees en slippage zijn gemodelleerd (10 + 5 bps), maar bij kleine coins kan de werkelijke
-  slippage veel hoger zijn.
+1. Stuur een **klein** bedrag USDC + ~0,05 SOL (voor transactiekosten) naar dat adres.
+2. Wil je meekijken in Phantom: `crypto-ai wallet export`, en dan in Phantom
+   *Account toevoegen → Privésleutel importeren*. Je kunt het geld er dan altijd zelf afhalen.
+3. `crypto-ai wallet show` toont de balansen.
+
+**Gebruik nooit je hoofdwallet**, en plak je private key of seed phrase nergens in: niet in een
+chat, niet in de repo, niet in een config-bestand. De bot leest de key alleen uit het keyfile of
+uit de env-variabele `SOLANA_PRIVATE_KEY`.
+
+## Draaien
+
+```bash
+crypto-ai run --mode paper      # gesimuleerd
+crypto-ai run --mode dry-run    # echte Jupiter-quotes en routes, niets getekend  ← begin hier
+crypto-ai run --mode live       # echte swaps (vraagt bevestiging)
+crypto-ai run --mode live --llm # met de Claude-analist (zet ANTHROPIC_API_KEY)
+```
+
+De bot reageert op elke nieuw gesloten 4h-candle. **Noodstop:** maak een bestand `STOP` in de
+run-map (het pad staat in de eerste logregel); de bot stopt dan direct.
+
+### Veiligheidslimieten (`[solana]` in `config/default.toml`)
+
+| Instelling | Standaard | Betekenis |
+|---|---|---|
+| `max_trade_usd` | 100 | Maximaal per swap; grotere rebalances worden over meerdere candles verdeeld |
+| `max_position_usd` | 1000 | Harde bovengrens op de SOL-positie |
+| `slippage_bps` | 50 | Maximale slippage per swap |
+| `max_price_impact_pct` | 0,5 | Swap weigeren bij hogere price impact |
+| `max_price_deviation_bps` | 300 | Weigeren als de quote te ver van de marktprijs ligt |
+| `gas_reserve_sol` | 0,05 | Wordt nooit verkocht |
+
+Zet aanpassingen in `config/local.toml` (staat in `.gitignore`) en start met `--config config/local.toml`.
 
 ## Projectstructuur
 
 ```
 crypto_ai/
   agents/        message bus + alle agenten
-  strategies/    quant-strategieën (causaal, getest op look-ahead)
-  data/          synthetische, CSV- en ccxt-data
-  execution/     paper broker en ccxt broker
+  strategies/    quant-strategieën (causaal; elke strategie wordt getest op look-ahead)
+  solana/        wallet, RPC, Jupiter-client, SolanaBroker
+  data/          GeckoTerminal, CSV, synthetische data
+  execution/     broker-interface + paper broker
   backtest/      event-driven backtester + metrics
-  orchestrator.py  bedraadt het netwerk, één cyclus per bar
-  live.py        forward loop (paper/live)
-  cli.py         command line
-config/default.toml
-tests/
+  orchestrator.py, live.py, cli.py
 ```
 
-## Mogelijke volgende stappen
+## Volgende stappen
 
-- Walk-forward optimalisatie en parameter-robuustheidsanalyse
-- Multi-asset portfolio (meerdere coins, correlatie-bewuste allocatie)
-- Extra signaalbronnen: funding rates, open interest, on-chain data, orderbook-imbalans
-- Cross-sectionele momentum / carry over een universum van coins
-- Dashboard voor equity curve en agent-beslissingen
+- Meerdere tokens tegelijk (SOL, JUP, JTO, …) met allocatie over de portefeuille
+- Walk-forward-validatie zodra er meer historie is (of een eigen data-archief opbouwen)
+- On-chain signalen: DEX-volume, liquiditeit, funding op Drift
+- Monitoring/alerts (bijv. Telegram) en een dashboard

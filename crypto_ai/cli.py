@@ -23,7 +23,8 @@ def _run_dir(base: str) -> Path:
 def _apply_overrides(cfg, args) -> None:
     for attr, section, key in (("symbol", "market", "symbol"), ("timeframe", "market", "timeframe"),
                                ("source", "market", "source"), ("exchange", "market", "exchange"),
-                               ("bars", "market", "bars"), ("csv", "market", "csv_path")):
+                               ("bars", "market", "bars"), ("csv", "market", "csv_path"),
+                               ("network", "market", "network"), ("pool", "market", "pool")):
         value = getattr(args, attr, None)
         if value is not None:
             setattr(getattr(cfg, section), key, value)
@@ -71,14 +72,44 @@ def cmd_run(args) -> None:
     cfg = load_config(args.config)
     _apply_overrides(cfg, args)
     if cfg.market.source == "synthetic":
-        cfg.market.source = "ccxt"
-    if args.live:
-        if input("LIVE trading with real orders. Type 'I UNDERSTAND' to continue: ") != "I UNDERSTAND":
+        raise SystemExit("forward trading needs real market data; use --source geckoterminal")
+    cfg.execution.mode = args.mode.replace("-", "_")
+    if cfg.execution.mode == "live":
+        s = cfg.solana
+        print(f"LIVE trading {cfg.market.symbol} on Solana with REAL funds.\n"
+              f"  max per swap: ${s.max_trade_usd:.0f}, max position: ${s.max_position_usd:.0f}, "
+              f"slippage: {s.slippage_bps} bps")
+        if input("Type 'I UNDERSTAND' to continue: ") != "I UNDERSTAND":
             raise SystemExit("aborted")
-        cfg.execution.mode = "live"
-    else:
-        cfg.execution.mode = "paper"
-    run_forward(cfg, _run_dir(args.out), iterations=args.iterations, sandbox=not args.mainnet)
+    run_forward(cfg, _run_dir(args.out), iterations=args.iterations, poll_seconds=args.poll)
+
+
+def cmd_wallet(args) -> None:
+    from .solana.rpc import SolanaRPC
+    from .solana.tokens import SOL_MINT
+    from .solana.wallet import DEFAULT_KEYPAIR_PATH, create_keypair, load_keypair
+
+    if args.action == "new":
+        path = Path(args.path or DEFAULT_KEYPAIR_PATH)
+        kp = create_keypair(path)
+        print(f"New bot wallet created: {kp.pubkey()}\n  keyfile: {path} (chmod 600)\n"
+              "Fund it with a small amount of USDC plus ~0.05 SOL for fees.\n"
+              "To watch it in Phantom: `crypto-ai wallet export` and import the private key there.")
+        return
+    kp = load_keypair()
+    if args.action == "export":
+        print("WARNING: anyone with this key controls the wallet. Never share it or paste it into a chat.")
+        if input("Type 'SHOW' to print the private key: ") == "SHOW":
+            print(str(kp))  # base58, importable in Phantom
+        return
+    cfg = load_config(args.config)
+    rpc = SolanaRPC(cfg.solana.rpc_url)
+    owner = str(kp.pubkey())
+    print(f"address: {owner}")
+    print(f"SOL:  {rpc.sol_balance(owner):.6f}")
+    if cfg.solana.base_mint != SOL_MINT:
+        print(f"base: {rpc.token_balance(owner, cfg.solana.base_mint):.6f}")
+    print(f"USDC: {rpc.token_balance(owner, cfg.solana.quote_mint):.2f}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -91,7 +122,9 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--symbol")
         p.add_argument("--timeframe")
         p.add_argument("--exchange")
-        p.add_argument("--source", choices=["synthetic", "ccxt", "csv"])
+        p.add_argument("--source", choices=["geckoterminal", "synthetic", "csv", "ccxt"])
+        p.add_argument("--network", help="GeckoTerminal network id, e.g. solana")
+        p.add_argument("--pool", help="DEX pool address on that network")
         p.add_argument("--csv", help="path to OHLCV CSV (implies --source csv)")
         p.add_argument("--bars", type=int)
         p.add_argument("--strategies", help=f"comma separated subset of: {','.join(REGISTRY)}")
@@ -102,11 +135,18 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_backtest)
     common(p := sub.add_parser("compare", help="each strategy alone vs the ensemble"))
     p.set_defaults(func=cmd_compare)
-    common(p := sub.add_parser("run", help="forward paper trading (or --live) on exchange data"))
-    p.add_argument("--live", action="store_true", help="send real orders (default: paper)")
-    p.add_argument("--mainnet", action="store_true", help="with --live: use mainnet instead of testnet")
+    common(p := sub.add_parser("run", help="forward trading on live market data"))
+    p.add_argument("--mode", choices=["paper", "dry-run", "live"], default="paper",
+                   help="paper: simulated; dry-run: real Jupiter quotes, nothing signed; live: real swaps")
     p.add_argument("--iterations", type=int, help="stop after N bars (default: run forever)")
+    p.add_argument("--poll", type=int, default=60, help="seconds between data polls")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("wallet", help="Solana bot wallet: new | show | export")
+    p.add_argument("action", choices=["new", "show", "export"])
+    p.add_argument("--path", help="keyfile path for `new`")
+    p.add_argument("--config")
+    p.set_defaults(func=cmd_wallet)
 
     args = parser.parse_args(argv)
     args.func(args)
