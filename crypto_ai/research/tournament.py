@@ -39,6 +39,7 @@ log = logging.getLogger(__name__)
 PERIODS = ("train", "val", "test")
 _FOLDS = 6
 _TIME_PENALTY = 0.5
+_MIN_EXPOSURE = 0.10
 
 Member = tuple[str, tuple[tuple[str, Any], ...]]
 
@@ -89,6 +90,7 @@ class TournamentConfig:
     selection: str = "cv"        # cv: walk-forward folds over the development period | split: train/val
     folds: int = 6
     time_penalty: float = 0.5    # penalise Sharpe that is inconsistent across folds
+    min_exposure: float = 0.10   # below this average exposure, fitness is scaled down (no "always flat")
     min_trades: int = 3
     consistency_penalty: float = 0.25
     seed: int = 42
@@ -156,6 +158,8 @@ def _cv_score(results, cuts, penalty: float, min_trades: int) -> dict[str, Any]:
     fitness = float(fs.mean() - _TIME_PENALTY * fs.std()) - penalty * float(np.std(list(dev["asset_sharpe"].values())))
     if dev.get("avg_trades", 0) < min_trades:
         fitness = min(fitness, 0.0)
+    if fitness > 0 and _MIN_EXPOSURE > 0:
+        fitness *= min(1.0, dev.get("exposure", 0.0) / _MIN_EXPOSURE)
     return {**dev, "fitness": fitness, "fold_sharpes": fold_sharpes,
             "folds_positive": float((fs > 0).mean())}
 
@@ -208,8 +212,9 @@ def portfolio_returns(members: tuple[Member, ...], cuts, period: str) -> pd.Seri
 class Tournament:
     def __init__(self, universe: dict[str, pd.DataFrame], sim: SimConfig, cfg: TournamentConfig,
                  out_dir: Path):
-        global _UNIVERSE, _SIM, _FOLDS, _TIME_PENALTY
+        global _UNIVERSE, _SIM, _FOLDS, _TIME_PENALTY, _MIN_EXPOSURE
         _UNIVERSE, _SIM, _FOLDS, _TIME_PENALTY = universe, sim, cfg.folds, cfg.time_penalty
+        _MIN_EXPOSURE = cfg.min_exposure
         _SIGNAL_CACHE.clear()
         self.universe = universe
         self.sim = sim
@@ -338,14 +343,15 @@ class Tournament:
         return self.champion()
 
     # ---- final, one-shot test ------------------------------------------------------
-    def finalize(self, champ: Candidate) -> dict[str, Any]:
+    def finalize(self, champ: Candidate, include_test: bool = True) -> dict[str, Any]:
         baseline = Candidate(tuple(member(n) for n in sorted(REGISTRY)), "baseline")
+        periods = PERIODS + ("dev",) if include_test else ("train", "val", "dev")
         for c in (champ, baseline):
             res = _simulate(c.members)
-            c.scores = score(res, self.cuts, PERIODS + ("dev",), self.cfg.consistency_penalty, self.cfg.min_trades)
+            c.scores = score(res, self.cuts, periods, self.cfg.consistency_penalty, self.cfg.min_trades)
             c.scores["cv"] = _cv_score(res, self.cuts, self.cfg.consistency_penalty, self.cfg.min_trades)
         bh = {}
-        for period in PERIODS:
+        for period in [p for p in periods if p != "dev"]:
             lo, hi = period_slices(self.cuts)[period]
             rets = pd.DataFrame({s: _slice(df["close"].pct_change(), lo, hi) for s, df in self.universe.items()})
             port = rets.mean(axis=1, skipna=True).fillna(0).to_numpy()
@@ -357,8 +363,12 @@ class Tournament:
         val_sharpes = np.array([c.scores[key].get("sharpe", 0.0) for c in self.evaluated.values()
                                 if key in c.scores]) / math.sqrt(self.sim.bars_per_year)
         val_ret = portfolio_returns(champ.members, self.cuts, sel_period).to_numpy()
-        test_ret = portfolio_returns(champ.members, self.cuts, "test").to_numpy()
         dsr = deflated_sharpe(val_ret, n_trials, float(val_sharpes.var()))
+        if not include_test:
+            return {"selection": self.cfg.selection, "champion": champ.to_json(), "n_trials": n_trials,
+                    "deflated_sharpe_val": dsr, "test_evaluated": False, "buy_and_hold": bh,
+                    "baseline_all_agents": baseline.to_json(), "cuts": [str(c) for c in self.cuts]}
+        test_ret = portfolio_returns(champ.members, self.cuts, "test").to_numpy()
         p_test = sharpe_pvalue(test_ret)
         t = champ.scores["test"]
         verdict = {

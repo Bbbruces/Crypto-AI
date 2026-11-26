@@ -142,7 +142,9 @@ def cmd_tournament(args) -> None:
         universe = load_universe(args.tokens.split(",") if args.tokens else DEFAULT_TOKENS, tf,
                                  min_bars=args.min_bars)
     if args.null:
-        universe = null_universe(universe)
+        universe = null_universe(universe, seed=args.null_seed)
+    if args.long_short:
+        cfg.risk.allow_short = True
     sim = SimConfig(bars_per_year=bars_per_year(tf), target_vol=cfg.risk.target_annual_vol,
                     max_leverage=cfg.risk.max_leverage, allow_short=cfg.risk.allow_short,
                     band=cfg.risk.rebalance_threshold,
@@ -155,7 +157,16 @@ def cmd_tournament(args) -> None:
     print(f"universe: {', '.join(f'{s}({len(d)})' for s, d in universe.items())} | {tf} | "
           f"{len(t.evaluated) or 'all'} agents | cuts {t.cuts[0]:%Y-%m-%d} / {t.cuts[1]:%Y-%m-%d}")
     champ = t.run()
-    final = t.finalize(champ)
+    final = t.finalize(champ, include_test=not args.no_test)
+    if args.no_test:
+        c = final["champion"]["scores"]["cv"]
+        print(f"\nkampioen: {final['champion']['label']}")
+        print(f"CV fitness {c['fitness']:+.2f} | dev Sharpe {c['sharpe']:+.2f} | rendement {c['ret']:+.1%} | "
+              f"blootstelling {c['exposure']:.0%} | folds " + " ".join(f"{x:+.1f}" for x in c["fold_sharpes"]))
+        print(f"{final['n_trials']} varianten | Deflated Sharpe {final['deflated_sharpe_val']:.1%} | testdata NIET bekeken")
+        (out / "result.json").write_text(__import__("json").dumps(final, indent=2, default=str))
+        print(f"results: {out}")
+        return
     if not (args.null or args.synthetic):
         # every look at the test period weakens it: keep count, honestly
         import json as _json
@@ -217,6 +228,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--null", action="store_true", help="run on shuffled noise: shows how much is luck")
+    p.add_argument("--null-seed", type=int, default=0)
+    p.add_argument("--no-test", action="store_true", help="do not evaluate the test period (keeps it unseen)")
+    p.add_argument("--long-short", action="store_true", help="research: allow short positions (perps)")
     p.add_argument("--synthetic", action="store_true", help="offline smoke test on synthetic data")
     p.add_argument("--out", default="runs")
     p.set_defaults(func=cmd_tournament)
