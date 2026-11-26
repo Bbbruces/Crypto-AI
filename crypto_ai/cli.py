@@ -186,6 +186,111 @@ def cmd_tournament(args) -> None:
     print(f"\nresults: {out}")
 
 
+def cmd_xs_tournament(args) -> None:
+    from .config import bars_per_year
+    from .research.tournament import null_universe
+    from .research.universe import load_universe
+    from .research.xs_tournament import XSTournament
+
+    cfg = load_config(args.config)
+    tf = args.timeframe or cfg.market.timeframe
+    universe = load_universe(args.tokens.split(","), tf, min_bars=args.min_bars)
+    if args.null:
+        universe = null_universe(universe, seed=args.null_seed)
+    out = _run_dir(args.out)
+    out = out.rename(out.parent / f"xs-{out.name}{'-null' if args.null else ''}")
+    t = XSTournament(universe, bars_per_year(tf), out, cost_bps=cfg.execution.fee_bps + cfg.execution.slippage_bps,
+                     target_vol=cfg.risk.target_annual_vol, generations=args.generations, seed=args.seed)
+    print(f"universe: {len(universe)} tokens | {tf} | test vanaf {t.test_start:%Y-%m-%d} "
+          f"({'wordt bekeken' if args.test else 'blijft ongezien'})")
+    champ = t.run()
+    final = t.finalize(champ, include_test=args.test)
+    c = final["champion"]["scores"]["cv"]
+    print(f"\nkampioen: {final['champion']['label']}")
+    print(f"CV fitness {c['fitness']:+.2f} | dev Sharpe {c['sharpe']:+.2f} | rendement {c['ret']:+.1%} | max DD "
+          f"{c['maxdd']:.1%} | blootstelling {c['exposure']:.0%} | folds " + " ".join(f"{x:+.1f}" for x in c["fold_sharpes"]))
+    ew = final["equal_weight_dev"]
+    print(f"gelijk gewogen universum (dev): rendement {ew['ret']:+.1%} Sharpe {ew['sharpe']:+.2f}")
+    print(f"{final['n_trials']} varianten | Deflated Sharpe {final['deflated_sharpe_dev']:.1%}")
+    if args.test:
+        tm = final["test"]
+        print(f"TEST: rendement {tm['ret']:+.1%} Sharpe {tm['sharpe']:+.2f} p={final['test_pvalue']:.3f} | "
+              f"gelijk gewogen: {final['equal_weight_test']['ret']:+.1%}")
+    print(f"results: {out}")
+
+
+DEFAULT_UNIVERSE = "SOL,JUP,RAY,ORCA,POPCAT,BONK,HNT,TRUMP,PENGU,FARTCOIN,MEW,KMNO,GOAT"
+
+
+def _league_context(args):
+    from .config import bars_per_year
+    from .research.simulate import SimConfig
+
+    cfg = load_config(args.config)
+    tf = cfg.market.timeframe
+    sim = SimConfig(bars_per_year=bars_per_year(tf), target_vol=cfg.risk.target_annual_vol,
+                    max_leverage=cfg.risk.max_leverage, allow_short=False, band=cfg.risk.rebalance_threshold,
+                    cost_bps=cfg.execution.fee_bps + cfg.execution.slippage_bps)
+    return cfg, tf, sim
+
+
+def cmd_league(args) -> None:
+    import json as _json
+
+    from .research.league import Entry, load_league, register, required_days, standings
+    from .research.universe import load_universe
+
+    cfg, tf, sim = _league_context(args)
+    tokens = (args.tokens or DEFAULT_UNIVERSE).split(",")
+
+    if args.action == "add":
+        if not args.file or not args.name:
+            raise SystemExit("usage: crypto-ai league add --file champion.json --name NAME [--note ...]")
+        spec = _json.loads(Path(args.file).read_text())
+        kind = "cross_sectional" if spec.get("kind") == "cross_sectional" else "timeseries"
+        universe = load_universe(tokens, tf, min_bars=1, max_age_s=900)
+        last = max(d.index[-1] for d in universe.values())
+        register(Entry(args.name, kind, spec, tokens, tf, str(last), args.note or ""))
+        print(f"registered {args.name!r} ({kind}); forward scoring starts after {last}")
+        return
+    if args.action == "add-benchmarks":
+        universe = load_universe(tokens, tf, min_bars=1, max_age_s=900)
+        last = str(max(d.index[-1] for d in universe.values()))
+        for name, spec, toks in (("cash (USDC)", {"type": "cash"}, tokens),
+                                 ("buy&hold universum", {"type": "equal_weight"}, tokens),
+                                 ("buy&hold SOL", {"type": "equal_weight"}, ["SOL"])):
+            try:
+                register(Entry(name, "benchmark", spec, toks, tf, last, "benchmark"))
+                print(f"registered {name}")
+            except ValueError as exc:
+                print(exc)
+        return
+
+    entries = load_league()
+    if not entries:
+        raise SystemExit("league is empty: use `crypto-ai league add` / `add-benchmarks`")
+    all_tokens = sorted({t for e in entries for t in e.tokens})
+    universe = load_universe(all_tokens, tf, min_bars=1, max_age_s=900 if args.action == "update" else 1e9)
+    table = standings(entries, universe, sim)
+    Path("forward").mkdir(exist_ok=True)
+    table.to_csv(Path("forward") / "leaderboard.csv", index=False)
+    print(f"Forward league ({tf}) — alleen data NA registratie telt\n")
+    print(f"{'#':<3}{'kandidaat':<34}{'sinds':<18}{'dagen':>6}{'rendement':>11}{'Sharpe':>8}{'maxDD':>8}{'expo':>6}{'p':>7}")
+    for i, r in table.iterrows():
+        print(f"{i + 1:<3}{r['name'][:33]:<34}{str(r['since'])[:16]:<18}{r['days']:>6.1f}{r['return']:>+11.2%}"
+              f"{r['sharpe']:>+8.2f}{r['max_dd']:>8.1%}{r['exposure']:>6.0%}{r['p_value']:>7.3f}")
+    days = table["days"].max()
+    print(f"\nNodig voor significantie bij een echte Sharpe van 1,5: ~{required_days(1.5):.0f} dagen; "
+          f"bij 3: ~{required_days(3):.0f} dagen. Nu: {days:.0f} dagen.")
+    if args.notify:
+        from .notify import notifier_from_env
+
+        n = notifier_from_env(cfg.notifications.mention)
+        lines = [f"`{i + 1}.` **{r['name'][:40]}** {r['return']:+.2%} (Sharpe {r['sharpe']:+.1f})"
+                 for i, r in table.head(10).iterrows()]
+        n.send(f"🏆 Forward league — {days:.0f} dagen", "\n".join(lines))
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(prog="crypto-ai", description="Multi-agent quant crypto trading")
@@ -234,6 +339,29 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--synthetic", action="store_true", help="offline smoke test on synthetic data")
     p.add_argument("--out", default="runs")
     p.set_defaults(func=cmd_tournament)
+
+    p = sub.add_parser("xs-tournament", help="evolve cross-sectional (token ranking) strategies")
+    p.add_argument("--config")
+    p.add_argument("--timeframe")
+    p.add_argument("--tokens", default="SOL,JUP,RAY,ORCA,POPCAT,BONK,HNT,TRUMP,PENGU,FARTCOIN,MEW,KMNO,GOAT")
+    p.add_argument("--min-bars", type=int, default=500)
+    p.add_argument("--generations", type=int, default=20)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--null", action="store_true")
+    p.add_argument("--null-seed", type=int, default=0)
+    p.add_argument("--test", action="store_true", help="also evaluate the (once-only) test period")
+    p.add_argument("--out", default="runs")
+    p.set_defaults(func=cmd_xs_tournament)
+
+    p = sub.add_parser("league", help="forward league: score frozen candidates on new data only")
+    p.add_argument("action", choices=["add", "add-benchmarks", "update", "show"])
+    p.add_argument("--file", help="champion.json (time-series or cross-sectional)")
+    p.add_argument("--name")
+    p.add_argument("--note")
+    p.add_argument("--tokens", help="token universe frozen with the entry")
+    p.add_argument("--notify", action="store_true", help="post the leaderboard to Discord")
+    p.add_argument("--config")
+    p.set_defaults(func=cmd_league)
 
     p = sub.add_parser("notify-test", help="send a test message to the Discord webhook")
     p.add_argument("--config")

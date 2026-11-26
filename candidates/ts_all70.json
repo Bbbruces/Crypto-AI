@@ -1,0 +1,286 @@
+{
+  "strategies": [
+    {
+      "name": "abs_momentum",
+      "params": {}
+    },
+    {
+      "name": "ad_line",
+      "params": {}
+    },
+    {
+      "name": "adx_dmi",
+      "params": {}
+    },
+    {
+      "name": "ar_forecast",
+      "params": {}
+    },
+    {
+      "name": "aroon",
+      "params": {}
+    },
+    {
+      "name": "atr_expansion",
+      "params": {}
+    },
+    {
+      "name": "autocorr",
+      "params": {}
+    },
+    {
+      "name": "bollinger_breakout",
+      "params": {}
+    },
+    {
+      "name": "breakout",
+      "params": {}
+    },
+    {
+      "name": "candlestick",
+      "params": {}
+    },
+    {
+      "name": "cci_reversion",
+      "params": {}
+    },
+    {
+      "name": "chandelier",
+      "params": {}
+    },
+    {
+      "name": "cmf",
+      "params": {}
+    },
+    {
+      "name": "connors_rsi2",
+      "params": {}
+    },
+    {
+      "name": "coppock",
+      "params": {}
+    },
+    {
+      "name": "day_of_week",
+      "params": {}
+    },
+    {
+      "name": "dow_theory",
+      "params": {}
+    },
+    {
+      "name": "ease_of_movement",
+      "params": {}
+    },
+    {
+      "name": "elder_ray",
+      "params": {}
+    },
+    {
+      "name": "ema_slope",
+      "params": {}
+    },
+    {
+      "name": "entropy",
+      "params": {}
+    },
+    {
+      "name": "fisher",
+      "params": {}
+    },
+    {
+      "name": "force_index",
+      "params": {}
+    },
+    {
+      "name": "gains_overhang",
+      "params": {}
+    },
+    {
+      "name": "heikin_ashi",
+      "params": {}
+    },
+    {
+      "name": "high_proximity",
+      "params": {}
+    },
+    {
+      "name": "hour_of_day",
+      "params": {}
+    },
+    {
+      "name": "hull_ma",
+      "params": {}
+    },
+    {
+      "name": "hurst_switch",
+      "params": {}
+    },
+    {
+      "name": "ibs",
+      "params": {}
+    },
+    {
+      "name": "ichimoku",
+      "params": {}
+    },
+    {
+      "name": "kalman_trend",
+      "params": {}
+    },
+    {
+      "name": "kama",
+      "params": {}
+    },
+    {
+      "name": "keltner_breakout",
+      "params": {}
+    },
+    {
+      "name": "keltner_reversion",
+      "params": {}
+    },
+    {
+      "name": "kst",
+      "params": {}
+    },
+    {
+      "name": "linreg_slope",
+      "params": {}
+    },
+    {
+      "name": "lt_reversal",
+      "params": {}
+    },
+    {
+      "name": "ma_ribbon",
+      "params": {}
+    },
+    {
+      "name": "macd",
+      "params": {}
+    },
+    {
+      "name": "max_effect",
+      "params": {}
+    },
+    {
+      "name": "mean_reversion",
+      "params": {}
+    },
+    {
+      "name": "mfi_reversion",
+      "params": {}
+    },
+    {
+      "name": "momentum",
+      "params": {}
+    },
+    {
+      "name": "momentum_crash",
+      "params": {}
+    },
+    {
+      "name": "nr7",
+      "params": {}
+    },
+    {
+      "name": "obv",
+      "params": {}
+    },
+    {
+      "name": "ou_reversion",
+      "params": {}
+    },
+    {
+      "name": "parabolic_sar",
+      "params": {}
+    },
+    {
+      "name": "pivots",
+      "params": {}
+    },
+    {
+      "name": "pvt",
+      "params": {}
+    },
+    {
+      "name": "rsi_reversion",
+      "params": {}
+    },
+    {
+      "name": "sma_cross",
+      "params": {}
+    },
+    {
+      "name": "squeeze",
+      "params": {}
+    },
+    {
+      "name": "st_reversal",
+      "params": {}
+    },
+    {
+      "name": "stochastic",
+      "params": {}
+    },
+    {
+      "name": "supertrend",
+      "params": {}
+    },
+    {
+      "name": "tema_cross",
+      "params": {}
+    },
+    {
+      "name": "trend_ma",
+      "params": {}
+    },
+    {
+      "name": "trix",
+      "params": {}
+    },
+    {
+      "name": "turn_of_month",
+      "params": {}
+    },
+    {
+      "name": "turtle_55",
+      "params": {}
+    },
+    {
+      "name": "variance_ratio",
+      "params": {}
+    },
+    {
+      "name": "vol_breakout",
+      "params": {}
+    },
+    {
+      "name": "vol_managed",
+      "params": {}
+    },
+    {
+      "name": "volume_breakout",
+      "params": {}
+    },
+    {
+      "name": "vortex",
+      "params": {}
+    },
+    {
+      "name": "vwap_reversion",
+      "params": {}
+    },
+    {
+      "name": "weekend",
+      "params": {}
+    },
+    {
+      "name": "williams_r",
+      "params": {}
+    }
+  ],
+  "weighting": "equal",
+  "label": "alle 70 agenten gelijk gewogen"
+}

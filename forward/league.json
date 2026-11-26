@@ -1,0 +1,704 @@
+[
+  {
+    "name": "cash (USDC)",
+    "kind": "benchmark",
+    "spec": {
+      "type": "cash"
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "benchmark",
+    "created": "2026-11-26T22:06:28+00:00"
+  },
+  {
+    "name": "buy&hold universum",
+    "kind": "benchmark",
+    "spec": {
+      "type": "equal_weight"
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "benchmark",
+    "created": "2026-11-26T22:06:28+00:00"
+  },
+  {
+    "name": "buy&hold SOL",
+    "kind": "benchmark",
+    "spec": {
+      "type": "equal_weight"
+    },
+    "tokens": [
+      "SOL"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "benchmark",
+    "created": "2026-11-26T22:06:28+00:00"
+  },
+  {
+    "name": "TS team-7 (ronde 2)",
+    "kind": "timeseries",
+    "spec": {
+      "created": "2026-11-26T20:38:32+00:00",
+      "weighting": "equal",
+      "strategies": [
+        {
+          "name": "ad_line",
+          "params": {
+            "n": 66
+          }
+        },
+        {
+          "name": "max_effect",
+          "params": {
+            "n": 19,
+            "z_n": 760
+          }
+        },
+        {
+          "name": "lt_reversal",
+          "params": {
+            "n": 696,
+            "vol_n": 133
+          }
+        },
+        {
+          "name": "high_proximity",
+          "params": {
+            "lo": 0.9
+          }
+        },
+        {
+          "name": "turn_of_month",
+          "params": {
+            "after": 2
+          }
+        },
+        {
+          "name": "keltner_reversion",
+          "params": {
+            "mult": 2.0279784311659705,
+            "n": 18
+          }
+        },
+        {
+          "name": "ou_reversion",
+          "params": {
+            "entry": 0.75,
+            "max_halflife": 61
+          }
+        }
+      ],
+      "label": "TEAM[ad_line(n=66) + max_effect(n=19,z_n=760) + lt_reversal(n=696,vol_n=133) + high_proximity(lo=0.9) + turn_of_month(after=2) + keltner_reversion(n=18,mult=2.03) + ou_reversion(entry=0.75,max_halflife=61)]",
+      "verdict": {
+        "test_return_positive": true,
+        "test_sharpe_positive": true,
+        "beats_buy_and_hold_risk_adjusted": true,
+        "validation_survives_deflation": false,
+        "test_significant_5pct": false,
+        "profitable_system": false
+      }
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "testperiode al bekeken",
+    "created": "2026-11-26T22:06:28+00:00"
+  },
+  {
+    "name": "TS ad_line (ronde 3, CV)",
+    "kind": "timeseries",
+    "spec": {
+      "strategies": [
+        {
+          "name": "ad_line",
+          "params": {}
+        }
+      ],
+      "weighting": "equal",
+      "label": "ad_line"
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "niet beter dan ruis",
+    "created": "2026-11-26T22:06:29+00:00"
+  },
+  {
+    "name": "TS alle 70 agenten",
+    "kind": "timeseries",
+    "spec": {
+      "strategies": [
+        {
+          "name": "abs_momentum",
+          "params": {}
+        },
+        {
+          "name": "ad_line",
+          "params": {}
+        },
+        {
+          "name": "adx_dmi",
+          "params": {}
+        },
+        {
+          "name": "ar_forecast",
+          "params": {}
+        },
+        {
+          "name": "aroon",
+          "params": {}
+        },
+        {
+          "name": "atr_expansion",
+          "params": {}
+        },
+        {
+          "name": "autocorr",
+          "params": {}
+        },
+        {
+          "name": "bollinger_breakout",
+          "params": {}
+        },
+        {
+          "name": "breakout",
+          "params": {}
+        },
+        {
+          "name": "candlestick",
+          "params": {}
+        },
+        {
+          "name": "cci_reversion",
+          "params": {}
+        },
+        {
+          "name": "chandelier",
+          "params": {}
+        },
+        {
+          "name": "cmf",
+          "params": {}
+        },
+        {
+          "name": "connors_rsi2",
+          "params": {}
+        },
+        {
+          "name": "coppock",
+          "params": {}
+        },
+        {
+          "name": "day_of_week",
+          "params": {}
+        },
+        {
+          "name": "dow_theory",
+          "params": {}
+        },
+        {
+          "name": "ease_of_movement",
+          "params": {}
+        },
+        {
+          "name": "elder_ray",
+          "params": {}
+        },
+        {
+          "name": "ema_slope",
+          "params": {}
+        },
+        {
+          "name": "entropy",
+          "params": {}
+        },
+        {
+          "name": "fisher",
+          "params": {}
+        },
+        {
+          "name": "force_index",
+          "params": {}
+        },
+        {
+          "name": "gains_overhang",
+          "params": {}
+        },
+        {
+          "name": "heikin_ashi",
+          "params": {}
+        },
+        {
+          "name": "high_proximity",
+          "params": {}
+        },
+        {
+          "name": "hour_of_day",
+          "params": {}
+        },
+        {
+          "name": "hull_ma",
+          "params": {}
+        },
+        {
+          "name": "hurst_switch",
+          "params": {}
+        },
+        {
+          "name": "ibs",
+          "params": {}
+        },
+        {
+          "name": "ichimoku",
+          "params": {}
+        },
+        {
+          "name": "kalman_trend",
+          "params": {}
+        },
+        {
+          "name": "kama",
+          "params": {}
+        },
+        {
+          "name": "keltner_breakout",
+          "params": {}
+        },
+        {
+          "name": "keltner_reversion",
+          "params": {}
+        },
+        {
+          "name": "kst",
+          "params": {}
+        },
+        {
+          "name": "linreg_slope",
+          "params": {}
+        },
+        {
+          "name": "lt_reversal",
+          "params": {}
+        },
+        {
+          "name": "ma_ribbon",
+          "params": {}
+        },
+        {
+          "name": "macd",
+          "params": {}
+        },
+        {
+          "name": "max_effect",
+          "params": {}
+        },
+        {
+          "name": "mean_reversion",
+          "params": {}
+        },
+        {
+          "name": "mfi_reversion",
+          "params": {}
+        },
+        {
+          "name": "momentum",
+          "params": {}
+        },
+        {
+          "name": "momentum_crash",
+          "params": {}
+        },
+        {
+          "name": "nr7",
+          "params": {}
+        },
+        {
+          "name": "obv",
+          "params": {}
+        },
+        {
+          "name": "ou_reversion",
+          "params": {}
+        },
+        {
+          "name": "parabolic_sar",
+          "params": {}
+        },
+        {
+          "name": "pivots",
+          "params": {}
+        },
+        {
+          "name": "pvt",
+          "params": {}
+        },
+        {
+          "name": "rsi_reversion",
+          "params": {}
+        },
+        {
+          "name": "sma_cross",
+          "params": {}
+        },
+        {
+          "name": "squeeze",
+          "params": {}
+        },
+        {
+          "name": "st_reversal",
+          "params": {}
+        },
+        {
+          "name": "stochastic",
+          "params": {}
+        },
+        {
+          "name": "supertrend",
+          "params": {}
+        },
+        {
+          "name": "tema_cross",
+          "params": {}
+        },
+        {
+          "name": "trend_ma",
+          "params": {}
+        },
+        {
+          "name": "trix",
+          "params": {}
+        },
+        {
+          "name": "turn_of_month",
+          "params": {}
+        },
+        {
+          "name": "turtle_55",
+          "params": {}
+        },
+        {
+          "name": "variance_ratio",
+          "params": {}
+        },
+        {
+          "name": "vol_breakout",
+          "params": {}
+        },
+        {
+          "name": "vol_managed",
+          "params": {}
+        },
+        {
+          "name": "volume_breakout",
+          "params": {}
+        },
+        {
+          "name": "vortex",
+          "params": {}
+        },
+        {
+          "name": "vwap_reversion",
+          "params": {}
+        },
+        {
+          "name": "weekend",
+          "params": {}
+        },
+        {
+          "name": "williams_r",
+          "params": {}
+        }
+      ],
+      "weighting": "equal",
+      "label": "alle 70 agenten gelijk gewogen"
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "vooraf vastgelegd",
+    "created": "2026-11-26T22:06:29+00:00"
+  },
+  {
+    "name": "XS evolved (CV)",
+    "kind": "cross_sectional",
+    "spec": {
+      "kind": "cross_sectional",
+      "factors": [
+        {
+          "name": "xs_reversal",
+          "params": {
+            "lookback": 20
+          }
+        },
+        {
+          "name": "xs_illiquidity",
+          "params": {
+            "lookback": 335
+          }
+        },
+        {
+          "name": "xs_bab",
+          "params": {
+            "lookback": 272
+          }
+        },
+        {
+          "name": "xs_residual_mom",
+          "params": {
+            "lookback": 760
+          }
+        },
+        {
+          "name": "xs_low_vol",
+          "params": {
+            "lookback": 297
+          }
+        }
+      ],
+      "portfolio": {
+        "rebalance": 56,
+        "top_k": 1,
+        "inv_vol": 0,
+        "market_ma": 0
+      },
+      "label": "TEAM[xs_reversal(lookback=20) + xs_illiquidity(lookback=335) + xs_bab(lookback=272) + xs_residual_mom(lookback=760) + xs_low_vol(lookback=297)] top1 reb56",
+      "origin": "mutation",
+      "generation": 7,
+      "scores": {
+        "cv": {
+          "ret": 0.6415554620542363,
+          "sharpe": 5.380558241969019,
+          "vol": 0.5811741875647927,
+          "maxdd": 0.08153747418715018,
+          "trades": 366,
+          "exposure": 0.618086140766625,
+          "turnover": 17.136604603105166,
+          "fitness": 3.431705304192423,
+          "fold_sharpes": [
+            3.228653554962212,
+            -3.252788942557174,
+            14.171779244228825,
+            4.203693321202512,
+            6.549425972304843,
+            14.287320511549604
+          ],
+          "folds_positive": 0.8333333333333334
+        }
+      }
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "beter dan 7/8 nultests",
+    "created": "2026-11-26T22:06:30+00:00"
+  },
+  {
+    "name": "XS momentum (literatuur)",
+    "kind": "cross_sectional",
+    "spec": {
+      "kind": "cross_sectional",
+      "factors": [
+        {
+          "name": "xs_momentum",
+          "params": {}
+        }
+      ],
+      "portfolio": {
+        "rebalance": 42,
+        "top_k": 3,
+        "inv_vol": 0,
+        "market_ma": 120
+      }
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "vooraf vastgelegd, niet getuned",
+    "created": "2026-11-26T22:06:30+00:00"
+  },
+  {
+    "name": "XS low-vol (literatuur)",
+    "kind": "cross_sectional",
+    "spec": {
+      "kind": "cross_sectional",
+      "factors": [
+        {
+          "name": "xs_low_vol",
+          "params": {}
+        }
+      ],
+      "portfolio": {
+        "rebalance": 42,
+        "top_k": 3,
+        "inv_vol": 0,
+        "market_ma": 120
+      }
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "vooraf vastgelegd, niet getuned",
+    "created": "2026-11-26T22:06:31+00:00"
+  },
+  {
+    "name": "XS multifactor (literatuur)",
+    "kind": "cross_sectional",
+    "spec": {
+      "kind": "cross_sectional",
+      "factors": [
+        {
+          "name": "xs_momentum",
+          "params": {}
+        },
+        {
+          "name": "xs_low_vol",
+          "params": {}
+        },
+        {
+          "name": "xs_illiquidity",
+          "params": {}
+        }
+      ],
+      "portfolio": {
+        "rebalance": 42,
+        "top_k": 3,
+        "inv_vol": 0,
+        "market_ma": 120
+      }
+    },
+    "tokens": [
+      "SOL",
+      "JUP",
+      "RAY",
+      "ORCA",
+      "POPCAT",
+      "BONK",
+      "HNT",
+      "TRUMP",
+      "PENGU",
+      "FARTCOIN",
+      "MEW",
+      "KMNO",
+      "GOAT"
+    ],
+    "timeframe": "4h",
+    "registered_at": "2026-11-26 16:00:00+00:00",
+    "note": "vooraf vastgelegd, niet getuned",
+    "created": "2026-11-26T22:06:31+00:00"
+  }
+]

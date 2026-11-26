@@ -1,0 +1,61 @@
+{
+  "created": "2026-11-26T20:38:32+00:00",
+  "weighting": "equal",
+  "strategies": [
+    {
+      "name": "ad_line",
+      "params": {
+        "n": 66
+      }
+    },
+    {
+      "name": "max_effect",
+      "params": {
+        "n": 19,
+        "z_n": 760
+      }
+    },
+    {
+      "name": "lt_reversal",
+      "params": {
+        "n": 696,
+        "vol_n": 133
+      }
+    },
+    {
+      "name": "high_proximity",
+      "params": {
+        "lo": 0.9
+      }
+    },
+    {
+      "name": "turn_of_month",
+      "params": {
+        "after": 2
+      }
+    },
+    {
+      "name": "keltner_reversion",
+      "params": {
+        "mult": 2.0279784311659705,
+        "n": 18
+      }
+    },
+    {
+      "name": "ou_reversion",
+      "params": {
+        "entry": 0.75,
+        "max_halflife": 61
+      }
+    }
+  ],
+  "label": "TEAM[ad_line(n=66) + max_effect(n=19,z_n=760) + lt_reversal(n=696,vol_n=133) + high_proximity(lo=0.9) + turn_of_month(after=2) + keltner_reversion(n=18,mult=2.03) + ou_reversion(entry=0.75,max_halflife=61)]",
+  "verdict": {
+    "test_return_positive": true,
+    "test_sharpe_positive": true,
+    "beats_buy_and_hold_risk_adjusted": true,
+    "validation_survives_deflation": false,
+    "test_significant_5pct": false,
+    "profitable_system": false
+  }
+}

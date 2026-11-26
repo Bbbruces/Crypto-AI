@@ -1,0 +1,10 @@
+{
+  "strategies": [
+    {
+      "name": "ad_line",
+      "params": {}
+    }
+  ],
+  "weighting": "equal",
+  "label": "ad_line"
+}

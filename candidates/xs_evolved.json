@@ -1,0 +1,65 @@
+{
+  "kind": "cross_sectional",
+  "factors": [
+    {
+      "name": "xs_reversal",
+      "params": {
+        "lookback": 20
+      }
+    },
+    {
+      "name": "xs_illiquidity",
+      "params": {
+        "lookback": 335
+      }
+    },
+    {
+      "name": "xs_bab",
+      "params": {
+        "lookback": 272
+      }
+    },
+    {
+      "name": "xs_residual_mom",
+      "params": {
+        "lookback": 760
+      }
+    },
+    {
+      "name": "xs_low_vol",
+      "params": {
+        "lookback": 297
+      }
+    }
+  ],
+  "portfolio": {
+    "rebalance": 56,
+    "top_k": 1,
+    "inv_vol": 0,
+    "market_ma": 0
+  },
+  "label": "TEAM[xs_reversal(lookback=20) + xs_illiquidity(lookback=335) + xs_bab(lookback=272) + xs_residual_mom(lookback=760) + xs_low_vol(lookback=297)] top1 reb56",
+  "origin": "mutation",
+  "generation": 7,
+  "scores": {
+    "cv": {
+      "ret": 0.6415554620542363,
+      "sharpe": 5.380558241969019,
+      "vol": 0.5811741875647927,
+      "maxdd": 0.08153747418715018,
+      "trades": 366,
+      "exposure": 0.618086140766625,
+      "turnover": 17.136604603105166,
+      "fitness": 3.431705304192423,
+      "fold_sharpes": [
+        3.228653554962212,
+        -3.252788942557174,
+        14.171779244228825,
+        4.203693321202512,
+        6.549425972304843,
+        14.287320511549604
+      ],
+      "folds_positive": 0.8333333333333334
+    }
+  }
+}

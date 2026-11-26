@@ -113,8 +113,8 @@ def fetch_geckoterminal(network: str, pool: str, timeframe: str, bars: int,
     cache.mkdir(parents=True, exist_ok=True)
     cache_file = cache / f"gecko_{network}_{pool[:12]}_{timeframe}.csv"
     cached = load_csv(cache_file) if cache_file.exists() else None
-    if cached is not None and len(cached) >= bars and time.time() - cache_file.stat().st_mtime < max_age_s:
-        return cached.tail(bars)
+    if cached is not None and time.time() - cache_file.stat().st_mtime < max_age_s:
+        return cached.tail(bars)  # fresh enough (free-tier history is capped, so fewer bars may exist)
 
     rows: dict[int, list[float]] = {}
     before: int | None = None

@@ -1,0 +1,23 @@
+{
+  "kind": "cross_sectional",
+  "factors": [
+    {
+      "name": "xs_momentum",
+      "params": {}
+    },
+    {
+      "name": "xs_low_vol",
+      "params": {}
+    },
+    {
+      "name": "xs_illiquidity",
+      "params": {}
+    }
+  ],
+  "portfolio": {
+    "rebalance": 42,
+    "top_k": 3,
+    "inv_vol": 0,
+    "market_ma": 120
+  }
+}

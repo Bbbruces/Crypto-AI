@@ -104,6 +104,55 @@ gaat door tot de score niet meer verbetert.
 Het rapport (`report.md`, `leaderboard.csv`, `theories.csv`) staat in de run-map. Pas als alle
 criteria gehaald zijn, spreekt het van een winstgevend systeem.
 
+## Cross-sectionele strategieën: tokens rangschikken
+
+In plaats van één token te timen, rangschikt de bot bij elke rebalance álle tokens in het
+universum op een factor, en houdt hij de top-k aan (long-only, met optioneel een marktfilter en
+volatility targeting). Omdat de hele doorsnede van tokens meetelt, geeft dezelfde periode veel
+meer statistische kracht. Dertien factoren uit de literatuur zijn ingebouwd:
+
+| Factor | Theorie |
+|---|---|
+| `xs_momentum` | Jegadeesh & Titman (1993); in crypto: Liu, Tsyvinski & Wu (2022) |
+| `xs_reversal` | Lehmann (1990), korte-termijn-reversal |
+| `xs_low_vol` | Ang, Hodrick, Xing & Zhang (2006) |
+| `xs_bab` | Frazzini & Pedersen (2014), betting against beta |
+| `xs_max` | Bali, Cakici & Whitelaw (2011), loterij-effect |
+| `xs_skew` | Boyer, Mitton & Vorkink (2010) |
+| `xs_illiquidity` | Amihud (2002) |
+| `xs_attention` | Da, Engelberg & Gao (2011); Liu & Tsyvinski (2021) |
+| `xs_sharpe_mom` | Rachev e.a. (2007); Barroso & Santa-Clara (2015) |
+| `xs_frog` | Da, Gurun & Warachka (2014), frog-in-the-pan |
+| `xs_52w_high` | George & Hwang (2004) |
+| `xs_residual_mom` | Blitz, Huij & Martens (2011) |
+| `xs_rel_strength` | Faber (2010) |
+
+```bash
+crypto-ai xs-tournament              # evolueert factoren, teams en portefeuilleregels
+crypto-ai xs-tournament --null       # nultest op ruis
+```
+
+Let op survivorship bias: het universum bestaat uit tokens die *nu* liquide zijn. Tokens die in
+de tussentijd zijn verdwenen ontbreken, waardoor met name momentum er beter uitziet dan het was.
+
+## Forward league: de enige test die niet kan overfitten
+
+Kandidaten worden bevroren en geregistreerd. Daarna telt **alleen data van ná de registratie**:
+candles die geen toernooi ooit gezien kan hebben.
+
+```bash
+crypto-ai league add-benchmarks                                  # cash, buy&hold universum, buy&hold SOL
+crypto-ai league add --file candidates/xs_evolved.json --name "XS evolved"
+crypto-ai league update --notify                                 # nieuwe candles ophalen, scorebord (+ Discord)
+crypto-ai league show
+```
+
+Laat `league update --notify` elke 4 uur draaien, bijvoorbeeld met cron:
+`5 */4 * * * cd ~/Crypto-AI && crypto-ai league update --notify`. Een echte Sharpe van 1,5 is
+pas na ongeveer 440 dagen statistisch aan te tonen, en een Sharpe van 3 na ongeveer 110 dagen.
+Geduld is hier dus onderdeel van de methode. Kandidaten die duidelijk achterblijven bij cash of
+buy & hold vallen wel al eerder af.
+
 ## Wallet opzetten (eenmalig)
 
 De bot moet zelf transacties kunnen tekenen en heeft dus een eigen private key nodig. Phantom
