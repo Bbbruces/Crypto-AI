@@ -75,7 +75,7 @@ def test_champion_file_runs_in_the_live_agent_network(tmp_path, cfg):
     spec = json.loads((tmp_path / "champion.json").read_text())
     assert spec["weighting"] == "equal" and spec["strategies"]
     cfg.strategies.champion_file = str(tmp_path / "champion.json")
-    result = run_backtest(synthetic_ohlcv(1200, "4h", seed=9), cfg)
+    result = run_backtest(synthetic_ohlcv(3000, "4h", seed=9), cfg)
     assert len(result.curve) > 100
     for f in ("leaderboard.csv", "generations.csv", "theories.csv", "result.json"):
         assert (tmp_path / f).exists()

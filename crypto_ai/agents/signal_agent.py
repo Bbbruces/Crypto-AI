@@ -11,7 +11,9 @@ class SignalAgent(Agent):
 
     def __init__(self, bus: MessageBus, strategy: Strategy, lookback: int):
         self.strategy = strategy
-        self.lookback = lookback
+        # enough history for the strategy's longest lookback (+ EMA settling), so live
+        # signals match the tournament/backtest, which see the full history
+        self.lookback = max(lookback, strategy.warmup * 3)
         self.name = f"signal:{strategy.label}"
         super().__init__(bus)
 

@@ -72,7 +72,7 @@ def run_forward(cfg: Config, run_dir: Path, iterations: int | None = None, poll_
 
 
 def _loop(cfg, orch, run_dir, iterations, poll_seconds, notifier, label) -> None:
-    bars = max(orch.warmup, cfg.strategies.lookback_window) + 50
+    bars = max(max(a.lookback for a in orch.signal_agents), orch.warmup) + 50
     stop_file = run_dir / "STOP"
     log.info("mode=%s market=%s %s; kill switch: touch %s", cfg.execution.mode, cfg.market.symbol,
              cfg.market.timeframe, stop_file)

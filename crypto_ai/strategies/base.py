@@ -50,7 +50,7 @@ class Strategy:
     @property
     def warmup(self) -> int:
         ints = [v for k, v in self.p.items() if self.space.get(k, (0, 0, ""))[2] == "int"]
-        return int(max(ints, default=20) * 2 + 10)
+        return int(max(ints, default=20) * 1.2 + 10)
 
     def compute(self, df: pd.DataFrame) -> pd.Series | np.ndarray:  # pragma: no cover
         raise NotImplementedError

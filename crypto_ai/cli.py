@@ -139,14 +139,16 @@ def cmd_tournament(args) -> None:
         from .data import synthetic_ohlcv
         universe = {f"SYN{i}": synthetic_ohlcv(2000, tf, seed=i) for i in range(6)}
     else:
-        universe = load_universe(args.tokens.split(",") if args.tokens else DEFAULT_TOKENS, tf)
+        universe = load_universe(args.tokens.split(",") if args.tokens else DEFAULT_TOKENS, tf,
+                                 min_bars=args.min_bars)
     if args.null:
         universe = null_universe(universe)
     sim = SimConfig(bars_per_year=bars_per_year(tf), target_vol=cfg.risk.target_annual_vol,
                     max_leverage=cfg.risk.max_leverage, allow_short=cfg.risk.allow_short,
                     band=cfg.risk.rebalance_threshold,
                     cost_bps=cfg.execution.fee_bps + cfg.execution.slippage_bps)
-    tcfg = TournamentConfig(generations=args.generations, seed=args.seed, workers=args.workers)
+    tcfg = TournamentConfig(generations=args.generations, seed=args.seed, workers=args.workers,
+                            selection=args.selection)
     out = _run_dir(args.out)
     out = out.rename(out.parent / f"tournament-{out.name}{'-null' if args.null else ''}")
     t = Tournament(universe, sim, tcfg, out)
@@ -154,6 +156,17 @@ def cmd_tournament(args) -> None:
           f"{len(t.evaluated) or 'all'} agents | cuts {t.cuts[0]:%Y-%m-%d} / {t.cuts[1]:%Y-%m-%d}")
     champ = t.run()
     final = t.finalize(champ)
+    if not (args.null or args.synthetic):
+        # every look at the test period weakens it: keep count, honestly
+        import json as _json
+        ledger_path = Path("data_cache") / "holdout_ledger.json"
+        ledger = _json.loads(ledger_path.read_text()) if ledger_path.exists() else []
+        # all test windows run to the end of the data, so any earlier look overlaps this one
+        ledger.append({"timeframe": tf, "test_start": str(t.cuts[1]), "run": out.name,
+                       "champion": final["champion"]["label"]})
+        ledger_path.parent.mkdir(exist_ok=True)
+        ledger_path.write_text(_json.dumps(ledger, indent=2))
+        final["test_views"] = sum(1 for e in ledger if e["timeframe"] == tf)
     t.save(final)
     from .research.report import print_summary, write_markdown
 
@@ -198,6 +211,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--timeframe")
     p.add_argument("--tokens", help="comma separated Solana tokens (default: built-in universe)")
     p.add_argument("--generations", type=int, default=15)
+    p.add_argument("--min-bars", type=int, default=1000, help="skip tokens with less history")
+    p.add_argument("--selection", choices=["cv", "split"], default="cv",
+                   help="cv: walk-forward folds (robust) | split: single train/validation split")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--null", action="store_true", help="run on shuffled noise: shows how much is luck")

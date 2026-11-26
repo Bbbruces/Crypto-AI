@@ -22,7 +22,7 @@ def resolve_pools(tokens: list[str], cache_dir: str | Path = "data_cache", min_l
     from ..solana.http import request_json
 
     cache = Path(cache_dir) / "universe.json"
-    known: dict[str, str] = json.loads(cache.read_text()) if cache.exists() else {}
+    known: dict[str, str | None] = json.loads(cache.read_text()) if cache.exists() else {}
     for sym in tokens:
         if sym in known:
             continue
@@ -42,11 +42,12 @@ def resolve_pools(tokens: list[str], cache_dir: str | Path = "data_cache", min_l
             known[sym] = best
             log.info("%s -> %s (24h volume $%.0f, liquidity $%.0f)", sym, best, best_vol, best_liq)
         else:
+            known[sym] = None  # remember misses so we don't search again
             log.warning("no liquid pool found for %s", sym)
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(json.dumps(known, indent=2))
         time.sleep(2.5)
-    return {s: known[s] for s in tokens if s in known}
+    return {s: known[s] for s in tokens if known.get(s)}
 
 
 def load_universe(tokens: list[str] | None = None, timeframe: str = "4h", min_bars: int = 1000,

@@ -24,21 +24,29 @@ def _fmt(m: dict) -> str:
 
 def print_summary(t, final: dict) -> None:
     champ = final["champion"]
-    print("\n=== Generaties ===")
+    sel = "walk-forward CV" if t.sel == "cv" else "train"
+    print(f"\n=== Generaties (selectie op {sel}) ===")
     for h in t.history:
         print(f"gen {h['generation']:>2}: {h['evaluated_total']:>5} geteste varianten | "
-              f"beste train {h['best_train']:+.2f} | kampioen val {h['champion_val']:+.2f}  {h['champion'][:70]}")
+              f"kampioen fitness {h['champion_val']:+.2f}  {h['champion'][:80]}")
     theories = pd.read_csv(t.out / "theories.csv")
-    print("\n=== Top 10 theorieën (standaardparameters, validatie) ===")
+    print("\n=== Top 10 theorieën (standaardparameters, selectieperiode) ===")
     for _, r in theories.head(10).iterrows():
-        print(f"  {r['agent']:<20} val Sharpe {r['val_sharpe']:+.2f}  train {r['train_sharpe']:+.2f}  — {r['theory'][:70]}")
+        print(f"  {r['agent']:<20} fitness {r['val_fitness']:+.2f}  Sharpe {r['val_sharpe']:+.2f}  — {r['theory'][:70]}")
     print("\n=== Kampioen ===")
     print(f"  {champ['label']}")
     for p in ("train", "val", "test"):
         print(f"  {p:<5}: {_fmt(champ['scores'][p])}")
+    if "cv" in champ["scores"]:
+        cv = champ["scores"]["cv"]
+        print("  folds: " + " ".join(f"{x:+.1f}" for x in cv["fold_sharpes"]) +
+              f"  (Sharpe per periode, {cv['folds_positive']:.0%} positief)")
     base = final["baseline_all_agents"]["scores"]["test"]
     print(f"  ter vergelijking, test: alle 70 agenten gelijk gewogen: {_fmt(base)}")
     print(f"                          buy & hold universum:          {_fmt(final['buy_and_hold']['test'])}")
+    if final.get("test_views", 1) > 1:
+        print(f"\n  LET OP: deze testperiode is nu {final['test_views']} keer bekeken; "
+              "elke herhaling maakt het testresultaat minder betrouwbaar.")
     print(f"\n  {final['n_trials']} varianten getest | Deflated Sharpe (val): {final['deflated_sharpe_val']:.1%} | "
           f"p-waarde test: {final['test_pvalue']:.3f}")
     print("\n=== Oordeel ===")

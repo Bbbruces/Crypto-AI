@@ -67,6 +67,43 @@ komt grotendeels doordat het systeem weinig blootstelling had (gemiddeld ±14%),
 stijgende markt zal het fors achterblijven bij buy & hold. Op 1h vreten de kosten de
 edge op. Dit is **geen** bewijs dat de strategie werkt; daarvoor is langere forward-testing nodig.
 
+## Agententoernooi: 70 theorieën tegen elkaar
+
+`crypto_ai/strategies/library.py` bevat 70 agenten. Elk agent implementeert één gepubliceerde
+theorie, met bronvermelding:
+
+| Categorie | Aantal | Voorbeelden |
+|---|---|---|
+| Trend / momentum | 30 | Moskowitz e.a. (2012) time-series momentum, Wilder ADX & Parabolic SAR, Ichimoku, Turtle, George & Hwang 52-week high, Daniel & Moskowitz crash-protectie, Kalman-trend |
+| Mean reversion | 17 | Wilder RSI, Connors RSI(2), Ornstein-Uhlenbeck s-score, Jegadeesh short-term reversal, De Bondt & Thaler overreactie, Bali e.a. MAX-effect, candlesticks (Nison) |
+| Volume | 8 | Granville OBV, Chaikin Money Flow, Wyckoff volume-breakout, Grinblatt & Han capital gains overhang |
+| Statistiek | 6 | Hurst-exponent, Lo & MacKinlay variance ratio, AR-forecast (Box-Jenkins), Shannon-entropie |
+| Volatiliteit | 5 | Moreira & Muir vol-managed, Crabel NR7, Bollinger squeeze, Larry Williams volatility breakout |
+| Kalender | 4 | Uur-van-de-dag, dag-van-de-week, turn-of-the-month, weekendeffect |
+
+```bash
+crypto-ai tournament                 # echt toernooi op het Solana-universum
+crypto-ai tournament --null          # zelfde toernooi op geschudde ruis: hoeveel is geluk?
+crypto-ai backtest --champion runs/tournament-.../champion.json
+crypto-ai run --mode dry-run --champion runs/tournament-.../champion.json
+```
+
+**Hoe het werkt.** Elke generatie worden alle kandidaten over alle tokens gesimuleerd, na
+kosten en met dezelfde risicoregels als de live bot. De besten overleven. Ze krijgen gemuteerde
+parameters, worden gecombineerd tot teams, en er komen willekeurige nieuwe agenten bij. Dat
+gaat door tot de score niet meer verbetert.
+
+**Bescherming tegen schijnwinst.** Met honderden varianten ziet er altijd wel één goed uit. Daarom:
+
+- **Walk-forward cross-validatie:** een agent moet in de meeste van zes opeenvolgende periodes werken.
+- **De laatste 20% van de data is test:** die wordt pas aan het eind één keer bekeken, en
+  `data_cache/holdout_ledger.json` telt hoe vaak dat al gebeurd is.
+- **Deflated Sharpe Ratio** (Bailey & López de Prado 2014): corrigeert voor het aantal pogingen.
+- **Nultest:** het hele toernooi op ruis laat zien hoe "goed" een winnaar door puur toeval lijkt.
+
+Het rapport (`report.md`, `leaderboard.csv`, `theories.csv`) staat in de run-map. Pas als alle
+criteria gehaald zijn, spreekt het van een winstgevend systeem.
+
 ## Wallet opzetten (eenmalig)
 
 De bot moet zelf transacties kunnen tekenen en heeft dus een eigen private key nodig. Phantom
