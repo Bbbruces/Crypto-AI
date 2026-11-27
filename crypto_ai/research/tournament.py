@@ -32,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from ..strategies import REGISTRY, build_strategy
-from .simulate import SimConfig, metrics, pnl, positions
+from .simulate import SimConfig, metrics, simulate_asset
 from .stats import deflated_sharpe, sharpe_pvalue
 
 log = logging.getLogger(__name__)
@@ -119,10 +119,8 @@ def _simulate(members: tuple[Member, ...]) -> dict[str, pd.Series]:
     out = {}
     for sym, df in _UNIVERSE.items():
         sig = np.mean([_signal(m, sym) for m in members], axis=0)
-        close = df["close"].to_numpy()
-        pos = positions(sig, close, _SIM)
-        out[sym] = (pd.Series(pnl(pos, close, _SIM.cost_bps), index=df.index),
-                    pd.Series(pos, index=df.index))
+        ret, expo, _ = simulate_asset(sig, df["close"].to_numpy(), _SIM)  # same rules as core.Engine
+        out[sym] = (pd.Series(ret, index=df.index), pd.Series(expo, index=df.index))
     return out
 
 

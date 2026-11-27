@@ -23,6 +23,8 @@ class SimConfig:
     band: float = 0.15
     cost_bps: float = 15.0
     vol_halflife: int = 48
+    gross_tolerance: float = 0.02
+    slippage_bps: float | None = None  # if set, cost_bps = fee + slippage, modelled exactly like the venue
 
 
 def positions(signal: np.ndarray, close: np.ndarray, cfg: SimConfig) -> np.ndarray:
@@ -71,3 +73,51 @@ def metrics(ret: np.ndarray, pos: np.ndarray, bars_per_year: int) -> dict[str, f
         "exposure": float(np.abs(pos).mean()),
         "turnover": float(np.abs(np.diff(pos)).sum() / n * bars_per_year),
     }
+
+
+def simulate_asset(signal: np.ndarray, close: np.ndarray, cfg: SimConfig
+                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Drift-aware fast simulation (matches core.Engine with one asset, equal weights, no
+    regime haircut and no drawdown breaker; see tests/test_parity.py).
+
+    Unlike `positions`/`pnl`, exposure drifts with the price between trades, the no-trade
+    band is measured against the drifted exposure, and costs are paid on the bar of the
+    trade on the actual exposure change. With `slippage_bps` set, fees are charged on the
+    slipped fill price exactly as SimSpotVenue does.
+    Returns (net return per bar, exposure after trading, traded flag per bar)."""
+    n = len(close)
+    r = np.zeros(n)
+    r[1:] = close[1:] / close[:-1] - 1
+    alpha = 1 - math.exp(math.log(0.5) / cfg.vol_halflife)
+    var = pd.Series(r * r).ewm(alpha=alpha, adjust=False).mean().to_numpy()
+    vol = np.sqrt(var * cfg.bars_per_year)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        target = np.where(vol > 1e-9, signal * cfg.target_vol / vol, 0.0)
+    lo = -cfg.max_leverage if cfg.allow_short else 0.0
+    target = np.clip(np.nan_to_num(target), lo, cfg.max_leverage)
+    if cfg.slippage_bps is None:
+        slip, fee = 0.0, cfg.cost_bps / 1e4
+    else:
+        slip, fee = cfg.slippage_bps / 1e4, (cfg.cost_bps - cfg.slippage_bps) / 1e4
+    ret = np.zeros(n)
+    expo = np.zeros(n)
+    traded = np.zeros(n, dtype=bool)
+    e = 0.0
+    for i in range(n):
+        if i > 0:
+            ret[i] = e * r[i]
+            e = e * (1 + r[i]) / (1 + e * r[i]) if (1 + e * r[i]) != 0 else 0.0
+        t = target[i]
+        over = abs(e) > cfg.max_leverage * (1 + cfg.gross_tolerance) and abs(e) > abs(t)
+        if abs(t - e) >= cfg.band or (t == 0.0 and e != 0.0) or over:
+            d = t - e
+            if d > 0 and not cfg.allow_short:
+                # spot: no borrowing; a buy is capped at the cash available (1 - e of equity)
+                d = min(d, max(1.0 - e, 0.0) / ((1 + slip) * (1 + fee)))
+            # equity lost to slippage and fees, as a fraction of pre-trade equity
+            c = abs(d) * (slip + fee * (1 + slip)) if d > 0 else abs(d) * (slip + fee * (1 - slip))
+            ret[i] = (1 + ret[i]) * (1 - c) - 1
+            e = (e + d) / (1 - c)
+            traded[i] = True
+        expo[i] = e
+    return ret, expo, traded

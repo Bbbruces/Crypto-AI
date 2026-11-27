@@ -8,3 +8,4 @@ runs/
 .env
 config/local*.toml
 forward/leaderboard.csv
+backup/

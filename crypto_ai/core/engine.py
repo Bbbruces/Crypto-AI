@@ -39,7 +39,8 @@ class Engine:
         self.venue = venue
         self.portfolio = PortfolioManager(p.perf_halflife, p.min_weight, p.regime_tilt, weighting or p.weighting)
         self.risk = RiskManager(bars_per_year(cfg.market.timeframe), r.target_annual_vol, r.max_leverage,
-                                r.allow_short, r.max_drawdown, r.cooldown_bars)
+                                r.allow_short, r.max_drawdown, r.cooldown_bars,
+                                high_vol_haircut=r.high_vol_haircut)
         self.execution = ExecutionManager(r.rebalance_threshold, max_gross=self.risk.max_gross,
                                           gross_tolerance=r.gross_drift_tolerance)
 

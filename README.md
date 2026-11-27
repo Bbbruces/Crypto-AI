@@ -36,6 +36,29 @@ candle ─► signal-agenten (1 per strategie) ─┐
 
 Alle berichten worden gelogd in `runs/<tijd>/journal.jsonl`, dus elke beslissing is te herleiden.
 
+## Architectuur: één rekenkern
+
+```
+histories ─► SignalBook ─────────────── alle agenten × alle assets, causaal over de volledige historie
+                │  AgentSignal (schema v1: signal, confidence, expected_return, horizon, regime, reason)
+                ▼
+             core.Engine.step()
+                ├ PortfolioManager ─► TargetPortfolio     (gewichten per agent → exposure per asset)
+                ├ RiskManager      ─► RiskDecision        (vol targeting, limieten, breaker; Claude mag alleen verlagen)
+                └ ExecutionManager ─► Venue               (SimSpotVenue | BrokerVenue → Paper / Jupiter)
+```
+
+Backtest, paper, dry-run en live roepen exact dezelfde `Engine.step()` aan; alleen de venue
+verschilt. De tests bewijzen dat:
+
+- `tests/test_core_engine.py`: de nieuwe kern reproduceert de backtests van vóór de verbouwing
+  exact, en een live-stap neemt dezelfde beslissing als de backtest op die bar;
+- `tests/test_parity.py`: het snelle toernooifilter rekent tot op 1e-9 hetzelfde als de kern;
+- `tests/test_engine_v1_golden.py`: bevroren league-kandidaten worden altijd met hun bevroren
+  engine (v1) gescoord, en elke wijziging die dat zou veranderen faalt;
+- `research_log/`: het experimentregister (alle pogingen, voor de Deflated Sharpe) en de teller
+  voor de testperiode; `config/datasets.toml` legt vast welke periodes al gezien of verbrand zijn.
+
 ## Installatie
 
 ```bash

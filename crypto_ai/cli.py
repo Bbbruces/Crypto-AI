@@ -148,7 +148,8 @@ def cmd_tournament(args) -> None:
     sim = SimConfig(bars_per_year=bars_per_year(tf), target_vol=cfg.risk.target_annual_vol,
                     max_leverage=cfg.risk.max_leverage, allow_short=cfg.risk.allow_short,
                     band=cfg.risk.rebalance_threshold,
-                    cost_bps=cfg.execution.fee_bps + cfg.execution.slippage_bps)
+                    cost_bps=cfg.execution.fee_bps + cfg.execution.slippage_bps,
+                    slippage_bps=cfg.execution.slippage_bps, gross_tolerance=cfg.risk.gross_drift_tolerance)
     tcfg = TournamentConfig(generations=args.generations, seed=args.seed, workers=args.workers,
                             selection=args.selection)
     out = _run_dir(args.out)
