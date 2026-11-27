@@ -1,0 +1,45 @@
+{
+  "geckoterminal_orca_SOL_USDC_4h": {
+    "start": "2025-12-28 16:00:00+00:00",
+    "end": "2026-11-27 08:00:00+00:00",
+    "bars": 2003,
+    "years": 0.91,
+    "missing_bars": 0,
+    "missing_pct": 0.0,
+    "gap_episodes": 0,
+    "duplicate_bars": 0,
+    "bad_ohlc": 0,
+    "zero_volume_bars": 0,
+    "return_outliers_10mad": 0,
+    "longest_flat_run": 0,
+    "max_abs_bar_return_pct": 7.06
+  },
+  "binance_SOLUSDT_4h_overlap": {
+    "start": "2025-12-28 16:00:00+00:00",
+    "end": "2026-11-26 20:00:00+00:00",
+    "bars": 2000,
+    "years": 0.91,
+    "missing_bars": 0,
+    "missing_pct": 0.0,
+    "gap_episodes": 0,
+    "duplicate_bars": 0,
+    "bad_ohlc": 0,
+    "zero_volume_bars": 0,
+    "return_outliers_10mad": 0,
+    "longest_flat_run": 2,
+    "max_abs_bar_return_pct": 6.75
+  },
+  "comparison": {
+    "overlap_bars": 2000,
+    "from": "2025-12-28 16:00:00+00:00",
+    "to": "2026-11-26 20:00:00+00:00",
+    "close_diff_bps_median": 12.71,
+    "close_diff_bps_p99": 46.19,
+    "return_correlation": 0.984,
+    "volume_ratio_median": 0.489
+  },
+  "notes": [
+    "GeckoTerminal prices are USD (pool vs USDC), Binance is USDT: part of the gap is the USDT/USD basis and DEX/CEX spread",
+    "volume_ratio = Orca pool USD volume / Binance SOLUSDT quote volume per bar"
+  ]
+}

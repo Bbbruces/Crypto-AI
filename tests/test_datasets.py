@@ -18,3 +18,17 @@ def test_holdout_must_be_unseen():
 def test_config_has_seen_and_burned_periods():
     d = load()
     assert d["seen"] and d["burned"]
+
+
+def test_splits_are_contiguous_and_holdout_is_unseen():
+    from crypto_ai.research.datasets import splits
+    s = splits()
+    assert s["development"].end == s["validation"].start and s["validation"].end == s["final_holdout"].start
+    assert_unseen(s["final_holdout"].start, s["final_holdout"].end)   # never looked at before
+
+
+def test_holdout_guard():
+    from crypto_ai.research.datasets import assert_not_holdout
+    assert_not_holdout("2018-01-01", "2023-01-01")
+    with pytest.raises(PermissionError):
+        assert_not_holdout("2024-01-01", "2024-12-31")

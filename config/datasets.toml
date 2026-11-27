@@ -16,3 +16,28 @@ reason = "Testperiode van de toernooien op 26-11-2026, 3x bekeken (zie research_
 
 # De vaste development/validation/holdout-splitsing volgt in fase 2.1, zodra er 3-5 jaar
 # historie is. Elke periode vóór 2025-11-28 is dan nog ongezien en kan holdout worden.
+
+# ── Vaste splitsing voor de lange historie (Binance Public Data, BTC/ETH vanaf 2017, SOL vanaf 2020).
+# Voorgesteld op 27-11-2026, vóórdat iemand naar deze periodes heeft gekeken voor selectie.
+# status = "proposed" totdat de gebruiker akkoord geeft; daarna "locked" en nooit meer wijzigen.
+
+[[splits]]
+name = "development"
+start = "2017-08-17"
+end = "2023-01-01"
+purpose = "strategieën ontwikkelen, parameters en genetische optimalisatie (2017-bubbel, bear 2018, COVID, bull 2021, LUNA, FTX)"
+status = "proposed"
+
+[[splits]]
+name = "validation"
+start = "2023-01-01"
+end = "2024-07-01"
+purpose = "kandidaten selecteren, walk-forward cross-validatie (herstel en bull 2023-24)"
+status = "proposed"
+
+[[splits]]
+name = "final_holdout"
+start = "2024-07-01"
+end = "2025-11-28"
+purpose = "afgesloten; alleen één onafhankelijke eindevaluatie per vooraf geregistreerde kandidaat"
+status = "proposed"
