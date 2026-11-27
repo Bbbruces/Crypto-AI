@@ -65,6 +65,23 @@ class Strategy:
             return 0.0
         return float(self.signals(df).iloc[-1])
 
+    # ---- standard agent output (schema v1) ---------------------------------------------
+    def describe(self, value: float) -> str:
+        """Human-readable reason for a signal value (override for richer explanations)."""
+        side = "long" if value > 0 else "short" if value < 0 else "flat"
+        return f"{self.label}: {side} {value:+.2f} — {self.theory.split(' — ')[0]}"
+
+    def output(self, df: pd.DataFrame, asset: str, timeframe: str, regime: str | None = None,
+               signals: pd.Series | None = None):
+        """Latest standard AgentSignal. Pass precomputed `signals` to avoid recomputation."""
+        from ..core.types import AgentSignal
+
+        s = self.signals(df) if signals is None else signals
+        value = float(s.iloc[-1]) if len(df) >= self.warmup else 0.0
+        return AgentSignal(strategy_id=self.label, timestamp=str(df.index[-1]), asset=asset,
+                           signal=value, time_horizon=timeframe, confidence=None,
+                           expected_return=None, market_regime=regime, reason=self.describe(value))
+
     def spec(self) -> dict[str, Any]:
         return {"name": self.name, "params": dict(self.p)}
 

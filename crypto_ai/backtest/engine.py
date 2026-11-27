@@ -1,8 +1,7 @@
-"""Event-driven backtest: replays history bar by bar through the full agent network.
-
-The same Orchestrator code runs in backtest, paper and live mode, so what you
-test is what you trade. Orders are filled at the close of the bar on which the
-decision was made (plus slippage), so a decision at bar t earns the t -> t+1 move.
+"""Event-driven backtest: replays history bar by bar through the full platform
+(SignalBook -> core Engine -> simulated venue). The same Orchestrator code runs in
+paper, dry-run and live mode, so what you test is what you trade. Orders fill at the
+close of the decision bar (plus slippage); a decision at bar t earns the t -> t+1 move.
 """
 
 from __future__ import annotations
@@ -24,7 +23,7 @@ class BacktestResult:
     curve: pd.DataFrame
     stats: dict[str, float]
     benchmark: dict[str, float]
-    broker: PaperBroker
+    broker: Any
 
     def summary(self) -> str:
         rows = [f"{'metric':<14}{'strategy':>12}{'buy&hold':>12}"]
@@ -44,7 +43,7 @@ def run_backtest(df: pd.DataFrame, cfg: Config, journal_path: Path | None = None
     start = orch.warmup
     if len(df) <= start + 10:
         raise ValueError(f"Need more than {start + 10} bars, got {len(df)}")
-    records = [orch.step(df.iloc[: i + 1]) for i in range(start, len(df))]
+    records = orch.run(df, start=start)
     curve = pd.DataFrame(records).set_index("timestamp")
     bpy = bars_per_year(cfg.market.timeframe)
     bench_equity = curve["price"] / curve["price"].iloc[0] * cfg.execution.initial_cash

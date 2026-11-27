@@ -1,9 +1,13 @@
-"""Execution agent: turns the risk agent's target exposure into orders. Topic flow: target -> fill."""
+"""Execution agent (bus adapter around core.ExecutionManager). Topic flow: target -> fill / rejected."""
 
 from __future__ import annotations
 
+from ..core.execution import ExecutionManager
+from ..core.venue import BrokerVenue
 from ..execution.brokers import Broker
 from .base import Agent, Message, MessageBus
+
+_ASSET = "_"
 
 
 class ExecutionAgent(Agent):
@@ -12,24 +16,16 @@ class ExecutionAgent(Agent):
 
     def __init__(self, bus: MessageBus, broker: Broker, rebalance_threshold: float = 0.05):
         self.broker = broker
-        self.threshold = rebalance_threshold
+        self.manager = ExecutionManager(rebalance_threshold)
         self.price = 0.0
         super().__init__(bus)
 
     def handle(self, msg: Message) -> None:
-        price = self.price
-        equity = self.broker.equity(price)
-        if equity <= 0 or price <= 0:
-            return
-        current = self.broker.position * price / equity
-        target = msg.payload["exposure"]
-        # always allow going fully flat; otherwise skip small rebalances to save fees
-        if abs(target - current) < self.threshold and not (target == 0.0 and current != 0.0):
-            return
-        rejections = getattr(self.broker, "rejections", None)
-        n_before = len(rejections) if rejections is not None else 0
-        fill = self.broker.rebalance(target * equity / price, price)
-        if fill:
-            self.emit("fill", fill, msg.timestamp)
-        elif rejections is not None and len(rejections) > n_before:
-            self.emit("rejected", {"reason": rejections[-1]}, msg.timestamp)
+        venue = BrokerVenue(self.broker, _ASSET)
+        fills, rejected = self.manager.execute(str(msg.timestamp), {_ASSET: msg.payload["exposure"]},
+                                               {_ASSET: self.price}, venue)
+        for f in fills:
+            self.emit("fill", {"side": f.side, "qty": f.qty, "price": f.price, "notional": f.notional,
+                               "fee": f.fee, **f.extra}, msg.timestamp)
+        for r in rejected:
+            self.emit("rejected", {"reason": r.split(": ", 1)[-1]}, msg.timestamp)

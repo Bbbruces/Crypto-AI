@@ -27,6 +27,7 @@ max_leverage = 1.0
 allow_short = false        # spot: alleen long
 max_drawdown = 0.25        # circuit breaker
 cooldown_bars = 48
+gross_drift_tolerance = 0.02  # herbalanceer als koersdrift de totale blootstelling >2% boven de limiet duwt
 rebalance_threshold = 0.15 # no-trade band: pas handelen als de positie >15% van equity afwijkt (DEX-kosten!)
 
 [execution]

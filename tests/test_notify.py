@@ -76,21 +76,33 @@ def test_inactive_agent_is_silent():
 
 
 def test_rejected_trade_reaches_discord(cfg, df):
+    class RejectingVenue:
+        name, trades, rejections = "reject", 0, []
+
+        def equity(self, prices):
+            return 1000.0
+
+        def position(self, asset):
+            return 0.0
+
+        def rebalance(self, asset, units, price):
+            self.rejections.append("price impact 2.00% > 0.5%")
+            return None
+
     rec = Recorder()
-    orch = Orchestrator(cfg, notifier=rec)
-    orch.broker.rejections = ["price impact 2.00% > 0.5%"]
-    orch.execution.broker.rebalance = lambda units, price: orch.broker.rejections.append("price impact 2.00% > 0.5%")
-    orch.bus.publish(Message("target", "risk", {"exposure": 1.0, "reasons": []}, TS))
-    orch.execution.price = 100.0
-    orch.bus.publish(Message("target", "risk", {"exposure": 1.0, "reasons": []}, TS))
+    cfg.strategies.enabled = ["abs_momentum"]
+    orch = Orchestrator(cfg, notifier=rec, venue=RejectingVenue())
+    up = df.copy()
+    up["close"] = up["high"] = up["open"] = pd.Series(range(1, len(df) + 1), index=df.index, dtype=float) + 100
+    up["low"] = up["close"] - 0.5
+    orch.run(up)
     assert any("geweigerd" in m["title"] for m in rec.sent)
 
 
 def test_orchestrator_sends_fill_notifications(cfg, df):
     rec = Recorder()
     orch = Orchestrator(cfg, notifier=rec)
-    for i in range(orch.warmup, len(df)):
-        orch.step(df.iloc[: i + 1])
+    orch.run(df)
     assert orch.broker.trades > 0
     assert sum(m["level"] in ("buy", "sell") for m in rec.sent) == orch.broker.trades
 

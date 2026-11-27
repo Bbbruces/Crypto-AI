@@ -1,28 +1,32 @@
-"""Wires the agent network together and runs one decision cycle per closed bar.
+"""Wires the platform together: SignalBook -> core Engine -> venue, with every decision
+published on the message bus (journal, Discord notifier, Claude analyst).
 
-    bar ──► signal agents (one per strategy) ──┐
-        └─► regime agent ──────────────────────┤
-                                               ▼
-    combine ─────────────────────────────► portfolio agent ──► allocation
-                                                                  │
-                              LLM analyst (optional) ◄────────────┤
-                                       │ advice                   ▼
-                                       └──────────────────► risk agent ──► target
-                                                                              │
-                                                     execution agent ◄────────┘ ──► fill
+    histories ─► SignalBook (all agents, all assets, full history, causal)
+                    │ AgentSignal per agent/asset          ─► bus "signal", "regime"
+                    ▼
+                 Engine.step
+                    ├ PortfolioManager ─► TargetPortfolio  ─► bus "allocation" ─► Claude analyst
+                    ├ RiskManager      ─► RiskDecision     ◄─ advice (may only reduce)
+                    │                                       ─► bus "target"
+                    └ ExecutionManager ─► Venue            ─► bus "fill" / "rejected" / "status"
+
+Backtest (``run``) and live (``step``) go through exactly the same ``_step``.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
+import numpy as np
 import pandas as pd
 
-from .agents import (ExecutionAgent, LLMAnalystAgent, Message, MessageBus, NotifierAgent, PortfolioAgent,
-                     RegimeAgent, RiskAgent, SignalAgent)
-from .config import Config, bars_per_year
+from .agents import LLMAnalystAgent, Message, MessageBus, NotifierAgent
+from .config import Config
+from .core.engine import Engine, StepResult
+from .core.signals import SignalBook
+from .core.venue import BrokerVenue, Venue
 from .execution import Broker, PaperBroker
 from .strategies import build_strategies
 
@@ -30,68 +34,119 @@ from .strategies import build_strategies
 class Orchestrator:
     def __init__(self, cfg: Config, broker: Broker | None = None,
                  journal_path: Path | None = None, llm_client: Any | None = None,
-                 notifier: Any | None = None):
+                 notifier: Any | None = None, venue: Venue | None = None):
         self.cfg = cfg
+        self.asset = cfg.market.symbol  # primary asset (single-market mode)
         self.bus = MessageBus(journal_path=journal_path)
         self.broker = broker or PaperBroker(cfg.execution.initial_cash, cfg.execution.fee_bps,
                                             cfg.execution.slippage_bps)
+        self.venue: Venue = venue or BrokerVenue(self.broker, self.asset)
         specs: list = list(cfg.strategies.enabled)
         weighting = cfg.portfolio.weighting
         if cfg.strategies.champion_file:
             champ = json.loads(Path(cfg.strategies.champion_file).read_text())
             specs, weighting = champ["strategies"], champ.get("weighting", weighting)
         self.strategies = build_strategies(specs)
-        self.signal_agents = [SignalAgent(self.bus, s, cfg.strategies.lookback_window)
-                              for s in self.strategies]
-        self.regime = RegimeAgent(self.bus)
-        self.portfolio = PortfolioAgent(self.bus, cfg.portfolio.perf_halflife,
-                                        cfg.portfolio.min_weight, cfg.portfolio.regime_tilt, weighting)
-        # The analyst subscribes to "allocation" before the risk agent, so fresh
-        # advice is available when the risk agent sizes the same bar.
+        self.engine = Engine(cfg, self.venue, weighting)
         self.llm: LLMAnalystAgent | None = None
         if cfg.llm.enabled:
             self.llm = LLMAnalystAgent(self.bus, cfg.llm.model, cfg.llm.effort,
                                        cfg.llm.interval_bars, client=llm_client)
-            self.llm.history_provider = lambda: self._history
-        r = cfg.risk
-        self.risk = RiskAgent(self.bus, bars_per_year(cfg.market.timeframe), r.target_annual_vol,
-                              r.max_leverage, r.allow_short, r.max_drawdown, r.cooldown_bars)
-        self.execution = ExecutionAgent(self.bus, self.broker, r.rebalance_threshold)
+            self.llm.history_provider = lambda: self._histories[self.asset]
         self.notifier: NotifierAgent | None = None
         if notifier is not None and getattr(notifier, "enabled", False) and cfg.notifications.enabled:
             n = cfg.notifications
             self.notifier = NotifierAgent(self.bus, notifier, cfg.market.symbol,
                                           n.on_regime_change, n.summary_every_bars)
-        self._history: pd.DataFrame | None = None
+        self._histories: dict[str, pd.DataFrame] = {}
+
+    # compat accessors -------------------------------------------------------------------
+    @property
+    def risk(self):
+        return self.engine.risk
+
+    @property
+    def portfolio(self):
+        return self.engine.portfolio
 
     @property
     def warmup(self) -> int:
         return max(s.warmup for s in self.strategies) + 1
 
-    def step(self, history: pd.DataFrame) -> dict[str, Any]:
-        """Run one cycle on all data up to and including the latest closed bar."""
-        self._history = history
-        ts = history.index[-1]
-        price = float(history["close"].iloc[-1])
-        prev = float(history["close"].iloc[-2]) if len(history) > 1 else price
-        bar_return = price / prev - 1
+    def _as_dict(self, histories) -> dict[str, pd.DataFrame]:
+        return {self.asset: histories} if isinstance(histories, pd.DataFrame) else dict(histories)
 
-        self.risk.observe(bar_return, self.broker.equity(price))
-        self.execution.price = price
-        self.bus.publish(Message("bar", "orchestrator", {"history": history}, ts))
-        self.bus.publish(Message("combine", "orchestrator", {"bar_return": bar_return}, ts))
+    # main entry points --------------------------------------------------------------------
+    def step(self, histories) -> dict[str, Any]:
+        """Live/paper: decide on the latest closed bar given all history up to it."""
+        hist = self._as_dict(histories)
+        book = SignalBook(self.strategies, hist, self.cfg.market.timeframe)
+        return self._step(book, hist, max(df.index[-1] for df in hist.values()))
 
-        target = self.bus.collect("target").get("risk")
-        alloc = self.bus.collect("allocation").get("portfolio")
-        equity = self.broker.equity(price)
+    def run(self, histories, start: int | None = None, trade: bool = True,
+            on_step: Callable[[dict], None] | None = None) -> list[dict[str, Any]]:
+        """Backtest / warm-up: replay every bar from `start` through the same _step."""
+        hist = self._as_dict(histories)
+        book = SignalBook(self.strategies, hist, self.cfg.market.timeframe)
+        index = sorted(set().union(*[df.index for df in hist.values()]))
+        start = self.warmup - 1 if start is None else start
+        out = []
+        for ts in index[start:]:
+            state = self._step(book, hist, ts, trade=trade)
+            out.append(state)
+            if on_step:
+                on_step(state)
+        return out
+
+    # the one decision cycle -----------------------------------------------------------------
+    def _step(self, book: SignalBook, hist: dict[str, pd.DataFrame], ts, trade: bool = True) -> dict[str, Any]:
+        self._histories = {a: df[df.index <= ts] for a, df in hist.items()} if self.llm else hist
+        prices, rets, signals, regimes = {}, {}, {}, {}
+        for a, df in hist.items():
+            if ts not in df.index:
+                continue
+            i = df.index.get_loc(ts)
+            prices[a] = float(df["close"].iat[i])
+            rets[a] = prices[a] / float(df["close"].iat[i - 1]) - 1 if i > 0 else 0.0
+            signals[a] = book.row(a, ts)
+            reg = book.regime(a, ts)
+            regimes[a] = reg["regime"]
+            self.bus.publish(Message("signal", "signals", {
+                "asset": a, "signals": [s.to_dict() for s in book.agent_signals(a, ts)]}, ts))
+            self.bus.publish(Message("regime", "regime", {"asset": a, **reg}, ts))
+
+        def advisor(target):
+            a = self.asset if self.asset in target.exposures else next(iter(target.exposures), None)
+            payload = {"raw_exposure": target.exposures.get(a, 0.0), "regime": regimes.get(a),
+                       "weights": target.weights, "signals": target.contributions.get(a, {}),
+                       "sharpe": {n: self.engine.portfolio.sharpe(a, n) for n in target.contributions.get(a, {})},
+                       "asset": a, "per_asset": dict(target.exposures)}
+            self.bus.publish(Message("allocation", "portfolio", payload, ts))
+            adv = self.bus.collect("advice").get("llm_analyst")
+            return adv.payload.get("exposure_multiplier") if adv else None
+
+        res: StepResult = self.engine.step(str(ts), prices, rets, signals, regimes, book.affinities,
+                                           advisor=advisor, trade=trade)
+        d = res.decision
+        for a, e in d.approved.items():
+            self.bus.publish(Message("target", "risk", {"asset": a, "exposure": e, "reasons": d.reasons.get(a, []),
+                                                        "drawdown": d.drawdown,
+                                                        "realized_vol": d.realized_vol.get(a, 0.0)}, ts))
+        for f in res.fills:
+            self.bus.publish(Message("fill", "execution", {"asset": f.asset, "side": f.side, "qty": f.qty,
+                                                           "price": f.price, "notional": f.notional,
+                                                           "fee": f.fee, **f.extra}, ts))
+        for reason in res.rejected:
+            self.bus.publish(Message("rejected", "execution", {"reason": reason}, ts))
+        a = self.asset if self.asset in prices else next(iter(prices), None)
         state = {
             "timestamp": ts,
-            "price": price,
-            "equity": equity,
-            "exposure": self.broker.position * price / equity if equity else 0.0,
-            "target": target.payload["exposure"] if target else 0.0,
-            "raw": alloc.payload["raw_exposure"] if alloc else 0.0,
-            "regime": alloc.payload["regime"] if alloc else None,
+            "price": prices.get(a, np.nan),
+            "equity": res.equity,
+            "exposure": res.exposures.get(a, 0.0) if len(prices) == 1 else res.gross_exposure,
+            "target": d.approved.get(a, 0.0) if len(prices) == 1 else sum(abs(v) for v in d.approved.values()),
+            "raw": res.target.exposures.get(a, 0.0),
+            "regime": regimes.get(a),
         }
         self.bus.publish(Message("status", "orchestrator", state, ts))
         return state

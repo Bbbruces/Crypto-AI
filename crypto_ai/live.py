@@ -72,7 +72,7 @@ def run_forward(cfg: Config, run_dir: Path, iterations: int | None = None, poll_
 
 
 def _loop(cfg, orch, run_dir, iterations, poll_seconds, notifier, label) -> None:
-    bars = max(max(a.lookback for a in orch.signal_agents), orch.warmup) + 50
+    bars = 20_000  # all available history: signals are computed on the full history, as in research
     stop_file = run_dir / "STOP"
     log.info("mode=%s market=%s %s; kill switch: touch %s", cfg.execution.mode, cfg.market.symbol,
              cfg.market.timeframe, stop_file)
@@ -99,15 +99,14 @@ def _loop(cfg, orch, run_dir, iterations, poll_seconds, notifier, label) -> None
                 notifier.send("⚠️ Geen marktdata", f"5 keer achter elkaar mislukt: {exc}"[:1500], level="warning")
         if df is not None and len(df) and df.index[-1] != last_bar:
             if last_bar is None:
-                # Warm the agents' internal state (performance, vol, regime) on history
+                # Warm the engine's state (agent performance, volatility, regime) on history
                 # without trading or notifying, then act on the latest bar only.
-                real_broker, orch.execution.broker = orch.execution.broker, PaperBroker(0.0)
                 quiet = [a for a in (orch.llm, orch.notifier) if a is not None]
                 for agent in quiet:
                     agent.active = False
-                for i in range(orch.warmup, len(df) - 1):
-                    orch.step(df.iloc[: i + 1])
-                orch.execution.broker = real_broker
+                journal, orch.bus.journal_path = orch.bus.journal_path, None  # warm-up is not a decision
+                orch.run(df.iloc[:-1], trade=False)
+                orch.bus.journal_path = journal
                 for agent in quiet:
                     agent.active = True
             last_bar = df.index[-1]

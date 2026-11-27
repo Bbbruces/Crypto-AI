@@ -47,6 +47,7 @@ class RiskConfig:
     max_drawdown: float = 0.25
     cooldown_bars: int = 48
     rebalance_threshold: float = 0.15
+    gross_drift_tolerance: float = 0.02  # rebalance when drift pushes gross exposure this far over the cap
 
 
 @dataclass
