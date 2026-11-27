@@ -1,0 +1,62 @@
+{
+  "cash (USDC)": {
+    "engine": 1,
+    "sum_ret": 0.0,
+    "sum_abs_expo": 0.0,
+    "n": 1400
+  },
+  "buy&hold universum": {
+    "engine": 1,
+    "sum_ret": 0.022511708140457956,
+    "sum_abs_expo": 1400.0,
+    "n": 1400
+  },
+  "buy&hold SOL": {
+    "engine": 1,
+    "sum_ret": -0.11616926787098614,
+    "sum_abs_expo": 1400.0,
+    "n": 1400
+  },
+  "TS team-7 (ronde 2)": {
+    "engine": 1,
+    "sum_ret": -0.002213195001436302,
+    "sum_abs_expo": 22.561174638916366,
+    "n": 1400
+  },
+  "TS ad_line (ronde 3, CV)": {
+    "engine": 1,
+    "sum_ret": -0.03847484548631546,
+    "sum_abs_expo": 138.89787474190206,
+    "n": 1400
+  },
+  "TS alle 70 agenten": {
+    "engine": 1,
+    "sum_ret": -0.00471784492918874,
+    "sum_abs_expo": 14.075415528070485,
+    "n": 1400
+  },
+  "XS evolved (CV)": {
+    "engine": 1,
+    "sum_ret": -0.007024766385870726,
+    "sum_abs_expo": 164.89018207999166,
+    "n": 1400
+  },
+  "XS momentum (literatuur)": {
+    "engine": 1,
+    "sum_ret": -0.03825560036401014,
+    "sum_abs_expo": 527.5654425945279,
+    "n": 1400
+  },
+  "XS low-vol (literatuur)": {
+    "engine": 1,
+    "sum_ret": -0.02950620057178154,
+    "sum_abs_expo": 575.0477379579772,
+    "n": 1400
+  },
+  "XS multifactor (literatuur)": {
+    "engine": 1,
+    "sum_ret": 0.06641270693845704,
+    "sum_abs_expo": 537.8751347149716,
+    "n": 1400
+  }
+}

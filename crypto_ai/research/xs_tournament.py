@@ -76,6 +76,7 @@ class XSTournament:
         idx = self.panel.close.index
         self.test_start = idx[0] + (idx[-1] - idx[0]) * (1 - test_fraction)
         self.evaluated: dict[Any, XSCandidate] = {}
+        self.prior_trials = 0  # trials of earlier real-data runs (from the registry)
         self.history: list[dict[str, Any]] = []
         self._score_cache: dict[Factor, pd.DataFrame] = {}
 
@@ -199,9 +200,11 @@ class XSTournament:
         ret, gross = self.returns(champ)
         dev = ret[ret.index < self.test_start]
         sharpes = np.array([c.scores["cv"]["sharpe"] for c in self.evaluated.values()]) / math.sqrt(self.bpy)
-        dsr = deflated_sharpe(dev[gross[gross.index < self.test_start] .cumsum() > 0].to_numpy(),
-                              len(self.evaluated), float(sharpes.var()))
-        out: dict[str, Any] = {"champion": champ.to_json(), "n_trials": len(self.evaluated),
+        n_trials = self.prior_trials + len(self.evaluated)
+        dsr = deflated_sharpe(dev[gross[gross.index < self.test_start].cumsum() > 0].to_numpy(),
+                              n_trials, float(sharpes.var()))
+        out: dict[str, Any] = {"champion": champ.to_json(), "n_trials": n_trials,
+                               "run_trials": len(self.evaluated),
                                "deflated_sharpe_dev": dsr, "test_start": str(self.test_start),
                                "test_evaluated": include_test}
         ew = self.panel.close.pct_change().mean(axis=1, skipna=True).fillna(0)
@@ -213,6 +216,8 @@ class XSTournament:
             out["test"] = metrics(t.to_numpy(), g.to_numpy(), self.bpy)
             out["test_pvalue"] = sharpe_pvalue(t.to_numpy())
             out["equal_weight_test"] = metrics(ew[~dev_mask].to_numpy(), np.ones((~dev_mask).sum()), self.bpy)
+            from .datasets import burned
+            out["test_burned"] = bool(burned(self.test_start, None))
         (self.out / "xs_result.json").write_text(json.dumps(out, indent=2, default=str))
         (self.out / "champion.json").write_text(json.dumps(champ.to_json(), indent=2, default=str))
         rows = [{"label": c.label, "origin": c.origin, "gen": c.generation,

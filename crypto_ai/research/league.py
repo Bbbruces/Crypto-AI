@@ -20,9 +20,9 @@ import numpy as np
 import pandas as pd
 
 from ..strategies import build_strategy
-from .simulate import SimConfig, metrics, pnl, positions
+from .engines import ENGINES, LATEST
 from .stats import sharpe_pvalue
-from .xsection import XS_REGISTRY, Panel, combined_score, simulate_xs
+from .xsection import XS_REGISTRY
 
 LEAGUE_FILE = Path("forward") / "league.json"
 
@@ -36,6 +36,7 @@ class Entry:
     timeframe: str
     registered_at: str           # last closed bar at registration (UTC)
     note: str = ""
+    engine_version: int = 1      # simulation rules this entry is scored with (frozen)
     created: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds"))
 
 
@@ -58,8 +59,13 @@ def register(entry: Entry, path: Path = LEAGUE_FILE) -> None:
     save_league(entries, path)
 
 
-def entry_returns(e: Entry, universe: dict[str, pd.DataFrame], sim: SimConfig) -> tuple[pd.Series, pd.Series]:
-    """Full-history net returns and exposure of one candidate on its own token list."""
+def entry_returns(e: Entry, universe: dict[str, pd.DataFrame], sim) -> tuple[pd.Series, pd.Series]:
+    """Full-history net returns and exposure of one candidate on its own token list,
+    computed with the frozen engine version the entry was registered under."""
+    eng = ENGINES[e.engine_version]
+    sim = eng.SimConfig(**{k: getattr(sim, k) for k in eng.SimConfig.__dataclass_fields__})
+    positions, pnl, Panel, combined_score, simulate_xs = (eng.positions, eng.pnl, eng.Panel,
+                                                          eng.combined_score, eng.simulate_xs)
     uni = {s: universe[s] for s in e.tokens if s in universe}
     if e.kind == "timeseries":
         strategies = [build_strategy(m) for m in e.spec["strategies"]]
@@ -87,15 +93,16 @@ def entry_returns(e: Entry, universe: dict[str, pd.DataFrame], sim: SimConfig) -
     raise ValueError(f"unknown kind {e.kind}")
 
 
-def standings(entries: list[Entry], universe: dict[str, pd.DataFrame], sim: SimConfig) -> pd.DataFrame:
+def standings(entries: list[Entry], universe: dict[str, pd.DataFrame], sim) -> pd.DataFrame:
     rows = []
     for e in entries:
+        metrics = ENGINES[e.engine_version].metrics
         ret, expo = entry_returns(e, universe, sim)
         start = pd.Timestamp(e.registered_at)
         fwd, fexpo = ret[ret.index > start], expo[expo.index > start]
         m = metrics(fwd.to_numpy(), fexpo.to_numpy(), sim.bars_per_year) if len(fwd) > 1 else \
             {"ret": 0.0, "sharpe": 0.0, "maxdd": 0.0, "exposure": 0.0, "trades": 0}
-        rows.append({"name": e.name, "kind": e.kind, "since": start, "bars": len(fwd),
+        rows.append({"name": e.name, "kind": e.kind, "engine": e.engine_version, "since": start, "bars": len(fwd),
                      "days": round(len(fwd) * 365 / sim.bars_per_year, 1),
                      "return": m["ret"], "sharpe": m["sharpe"], "max_dd": m["maxdd"],
                      "exposure": m["exposure"], "p_value": sharpe_pvalue(fwd.to_numpy()) if len(fwd) > 10 else 1.0,

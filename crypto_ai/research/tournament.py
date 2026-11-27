@@ -222,6 +222,7 @@ class Tournament:
         self.out = out_dir
         self.out.mkdir(parents=True, exist_ok=True)
         self.rng = random.Random(cfg.seed)
+        self.prior_trials = 0  # trials of earlier real-data runs (from the registry)
         self.evaluated: dict[tuple[Member, ...], Candidate] = {}
         self.history: list[dict[str, Any]] = []
         start = min(df.index[0] for df in universe.values())
@@ -357,7 +358,7 @@ class Tournament:
             port = rets.mean(axis=1, skipna=True).fillna(0).to_numpy()
             bh[period] = metrics(port, np.ones(len(port)), self.sim.bars_per_year)
 
-        n_trials = len(self.evaluated)
+        n_trials = self.prior_trials + len(self.evaluated)
         sel_period = "dev" if self.sel == "cv" else "val"
         key = "cv" if self.sel == "cv" else "val"
         val_sharpes = np.array([c.scores[key].get("sharpe", 0.0) for c in self.evaluated.values()
@@ -365,7 +366,7 @@ class Tournament:
         val_ret = portfolio_returns(champ.members, self.cuts, sel_period).to_numpy()
         dsr = deflated_sharpe(val_ret, n_trials, float(val_sharpes.var()))
         if not include_test:
-            return {"selection": self.cfg.selection, "champion": champ.to_json(), "n_trials": n_trials,
+            return {"selection": self.cfg.selection, "run_trials": len(self.evaluated), "champion": champ.to_json(), "n_trials": n_trials,
                     "deflated_sharpe_val": dsr, "test_evaluated": False, "buy_and_hold": bh,
                     "baseline_all_agents": baseline.to_json(), "cuts": [str(c) for c in self.cuts]}
         test_ret = portfolio_returns(champ.members, self.cuts, "test").to_numpy()
@@ -378,10 +379,14 @@ class Tournament:
             "validation_survives_deflation": dsr > 0.95,
             "test_significant_5pct": p_test < 0.05,
         }
+        from .datasets import burned
+        burned_hits = burned(self.cuts[1], None)
+        verdict["test_period_independent"] = not burned_hits
         verdict["profitable_system"] = all(verdict[k] for k in ("test_return_positive",
                                                                  "validation_survives_deflation",
-                                                                 "test_significant_5pct"))
-        return {"selection": self.cfg.selection, "champion": champ.to_json(), "baseline_all_agents": baseline.to_json(), "buy_and_hold": bh,
+                                                                 "test_significant_5pct",
+                                                                 "test_period_independent"))
+        return {"selection": self.cfg.selection, "run_trials": len(self.evaluated), "champion": champ.to_json(), "baseline_all_agents": baseline.to_json(), "buy_and_hold": bh,
                 "n_trials": n_trials, "deflated_sharpe_val": dsr, "test_pvalue": p_test, "verdict": verdict,
                 "cuts": [str(c) for c in self.cuts]}
 

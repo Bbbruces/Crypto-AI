@@ -1,0 +1,18 @@
+# Datumgebonden datasets. Dit bestand is de autoriteit over welke data nog onafhankelijk is.
+# Regels:
+#   * een periode die eenmaal in [[seen]] of [[burned]] staat, gaat er nooit meer uit;
+#   * een final holdout moet volledig buiten alle [[seen]]-perioden liggen;
+#   * resultaten op een [[burned]]-periode tellen nooit als winstbewijs.
+
+[[seen]]
+start = "2025-11-28"
+end = "2026-11-26T20:00:00Z"
+reason = "GeckoTerminal 4h/1d-historie (SOL-universum), gebruikt in alle toernooien van 26-11-2026"
+
+[[burned]]
+start = "2026-09-21"
+end = "2026-11-26T20:00:00Z"
+reason = "Testperiode van de toernooien op 26-11-2026, 3x bekeken (zie research_log/holdout_ledger.json)"
+
+# De vaste development/validation/holdout-splitsing volgt in fase 2.1, zodra er 3-5 jaar
+# historie is. Elke periode vóór 2025-11-28 is dan nog ongezien en kan holdout worden.

@@ -14,6 +14,7 @@ CHECKS = {
     "beats_buy_and_hold_risk_adjusted": "Betere Sharpe dan buy & hold (test)",
     "validation_survives_deflation": "Validatie overleeft correctie voor aantal pogingen (DSR > 95%)",
     "test_significant_5pct": "Testresultaat statistisch significant (p < 0,05)",
+    "test_period_independent": "Testperiode is nog onafhankelijk (niet verbrand)",
 }
 
 
@@ -47,11 +48,12 @@ def print_summary(t, final: dict) -> None:
     if final.get("test_views", 1) > 1:
         print(f"\n  LET OP: deze testperiode is nu {final['test_views']} keer bekeken; "
               "elke herhaling maakt het testresultaat minder betrouwbaar.")
-    print(f"\n  {final['n_trials']} varianten getest | Deflated Sharpe (val): {final['deflated_sharpe_val']:.1%} | "
+    print(f"\n  {final.get('run_trials', final['n_trials'])} varianten deze run, {final['n_trials']} cumulatief getest | Deflated Sharpe (val): {final['deflated_sharpe_val']:.1%} | "
           f"p-waarde test: {final['test_pvalue']:.3f}")
     print("\n=== Oordeel ===")
     for k, label in CHECKS.items():
-        print(f"  [{'x' if final['verdict'][k] else ' '}] {label}")
+        if k in final["verdict"]:
+            print(f"  [{'x' if final['verdict'][k] else ' '}] {label}")
     print("  => WINSTGEVEND SYSTEEM GEVONDEN" if final["verdict"]["profitable_system"]
           else "  => NOG GEEN BEWEZEN WINSTGEVEND SYSTEEM")
 
@@ -78,7 +80,8 @@ def write_markdown(t, final: dict, path: Path) -> None:
               f"{final['n_trials']} varianten getest. Deflated Sharpe (validatie): {final['deflated_sharpe_val']:.1%}. "
               f"p-waarde op testdata: {final['test_pvalue']:.3f}.", ""]
     for k, label in CHECKS.items():
-        lines.append(f"- [{'x' if final['verdict'][k] else ' '}] {label}")
+        if k in final["verdict"]:
+            lines.append(f"- [{'x' if final['verdict'][k] else ' '}] {label}")
     lines += ["", "## Generaties", "", "| Gen | Getest | Beste train | Kampioen val | Kampioen |", "|---|---|---|---|---|"]
     for h in t.history:
         lines.append(f"| {h['generation']} | {h['evaluated_total']} | {h['best_train']:+.2f} | "

@@ -154,28 +154,35 @@ def cmd_tournament(args) -> None:
     out = _run_dir(args.out)
     out = out.rename(out.parent / f"tournament-{out.name}{'-null' if args.null else ''}")
     t = Tournament(universe, sim, tcfg, out)
+    from .research import registry
+    if not (args.null or args.synthetic):
+        t.prior_trials = registry.cumulative_trials()
     print(f"universe: {', '.join(f'{s}({len(d)})' for s, d in universe.items())} | {tf} | "
           f"{len(t.evaluated) or 'all'} agents | cuts {t.cuts[0]:%Y-%m-%d} / {t.cuts[1]:%Y-%m-%d}")
     champ = t.run()
     final = t.finalize(champ, include_test=not args.no_test)
+    if not args.synthetic:
+        registry.record(out.name, "timeseries", len(t.evaluated), args.null, champion=final["champion"]["label"],
+                        selection=args.selection, test_viewed=not args.no_test)
     if args.no_test:
         c = final["champion"]["scores"]["cv"]
         print(f"\nkampioen: {final['champion']['label']}")
         print(f"CV fitness {c['fitness']:+.2f} | dev Sharpe {c['sharpe']:+.2f} | rendement {c['ret']:+.1%} | "
               f"blootstelling {c['exposure']:.0%} | folds " + " ".join(f"{x:+.1f}" for x in c["fold_sharpes"]))
-        print(f"{final['n_trials']} varianten | Deflated Sharpe {final['deflated_sharpe_val']:.1%} | testdata NIET bekeken")
+        print(f"{final['run_trials']} varianten deze run, {final['n_trials']} cumulatief | "
+              f"Deflated Sharpe {final['deflated_sharpe_val']:.1%} | testdata NIET bekeken")
         (out / "result.json").write_text(__import__("json").dumps(final, indent=2, default=str))
         print(f"results: {out}")
         return
     if not (args.null or args.synthetic):
         # every look at the test period weakens it: keep count, honestly
         import json as _json
-        ledger_path = Path("data_cache") / "holdout_ledger.json"
+        ledger_path = registry.LOG_DIR / "holdout_ledger.json"
         ledger = _json.loads(ledger_path.read_text()) if ledger_path.exists() else []
         # all test windows run to the end of the data, so any earlier look overlaps this one
         ledger.append({"timeframe": tf, "test_start": str(t.cuts[1]), "run": out.name,
                        "champion": final["champion"]["label"]})
-        ledger_path.parent.mkdir(exist_ok=True)
+        ledger_path.parent.mkdir(parents=True, exist_ok=True)
         ledger_path.write_text(_json.dumps(ledger, indent=2))
         final["test_views"] = sum(1 for e in ledger if e["timeframe"] == tf)
     t.save(final)
@@ -203,19 +210,27 @@ def cmd_xs_tournament(args) -> None:
                      target_vol=cfg.risk.target_annual_vol, generations=args.generations, seed=args.seed)
     print(f"universe: {len(universe)} tokens | {tf} | test vanaf {t.test_start:%Y-%m-%d} "
           f"({'wordt bekeken' if args.test else 'blijft ongezien'})")
+    from .research import registry
+    if not args.null:
+        t.prior_trials = registry.cumulative_trials()
     champ = t.run()
     final = t.finalize(champ, include_test=args.test)
+    registry.record(out.name, "cross_sectional", len(t.evaluated), args.null,
+                    champion=final["champion"]["label"], test_viewed=args.test)
     c = final["champion"]["scores"]["cv"]
     print(f"\nkampioen: {final['champion']['label']}")
     print(f"CV fitness {c['fitness']:+.2f} | dev Sharpe {c['sharpe']:+.2f} | rendement {c['ret']:+.1%} | max DD "
           f"{c['maxdd']:.1%} | blootstelling {c['exposure']:.0%} | folds " + " ".join(f"{x:+.1f}" for x in c["fold_sharpes"]))
     ew = final["equal_weight_dev"]
     print(f"gelijk gewogen universum (dev): rendement {ew['ret']:+.1%} Sharpe {ew['sharpe']:+.2f}")
-    print(f"{final['n_trials']} varianten | Deflated Sharpe {final['deflated_sharpe_dev']:.1%}")
+    print(f"{final['run_trials']} varianten deze run, {final['n_trials']} cumulatief | "
+          f"Deflated Sharpe {final['deflated_sharpe_dev']:.1%}")
     if args.test:
         tm = final["test"]
         print(f"TEST: rendement {tm['ret']:+.1%} Sharpe {tm['sharpe']:+.2f} p={final['test_pvalue']:.3f} | "
               f"gelijk gewogen: {final['equal_weight_test']['ret']:+.1%}")
+        if final.get("test_burned"):
+            print("LET OP: deze testperiode is VERBRAND (config/datasets.toml): geen onafhankelijk bewijs.")
     print(f"results: {out}")
 
 
@@ -250,17 +265,19 @@ def cmd_league(args) -> None:
         kind = "cross_sectional" if spec.get("kind") == "cross_sectional" else "timeseries"
         universe = load_universe(tokens, tf, min_bars=1, max_age_s=900)
         last = max(d.index[-1] for d in universe.values())
-        register(Entry(args.name, kind, spec, tokens, tf, str(last), args.note or ""))
+        from .research.engines import LATEST
+        register(Entry(args.name, kind, spec, tokens, tf, str(last), args.note or "", engine_version=LATEST))
         print(f"registered {args.name!r} ({kind}); forward scoring starts after {last}")
         return
     if args.action == "add-benchmarks":
+        from .research.engines import LATEST
         universe = load_universe(tokens, tf, min_bars=1, max_age_s=900)
         last = str(max(d.index[-1] for d in universe.values()))
         for name, spec, toks in (("cash (USDC)", {"type": "cash"}, tokens),
                                  ("buy&hold universum", {"type": "equal_weight"}, tokens),
                                  ("buy&hold SOL", {"type": "equal_weight"}, ["SOL"])):
             try:
-                register(Entry(name, "benchmark", spec, toks, tf, last, "benchmark"))
+                register(Entry(name, "benchmark", spec, toks, tf, last, "benchmark", engine_version=LATEST))
                 print(f"registered {name}")
             except ValueError as exc:
                 print(exc)
