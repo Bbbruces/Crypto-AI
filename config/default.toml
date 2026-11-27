@@ -25,8 +25,9 @@ weighting = "adaptive"     # adaptive | equal (champion.json zet dit op equal, z
 target_annual_vol = 0.40
 max_leverage = 1.0
 allow_short = false        # spot: alleen long
-max_drawdown = 0.25        # circuit breaker
+max_drawdown = 0.15        # zachte breaker: plat + afkoelperiode, daarna verder (piek reset)
 cooldown_bars = 48
+halt_drawdown = 0.25       # HARDE stop vanaf de hoogste stand ooit: plat tot handmatige vrijgave
 gross_drift_tolerance = 0.02  # herbalanceer als koersdrift de totale blootstelling >2% boven de limiet duwt
 rebalance_threshold = 0.15 # no-trade band: pas handelen als de positie >15% van equity afwijkt (DEX-kosten!)
 
@@ -48,6 +49,19 @@ max_price_impact_pct = 0.5
 max_price_deviation_bps = 300.0  # quote vs. laatste candle close
 gas_reserve_sol = 0.05      # wordt nooit verkocht, voor transactiekosten
 max_priority_lamports = 1000000
+
+[perps]
+# Perpetuals: long/short met leverage. Alleen simulatie tot er een live perp-venue is.
+enabled = false
+max_leverage = 5.0          # absoluut plafond (besluit 27-11-2026)
+leverage = 1.0              # plafond in backtest/paper; live volgt de bewijsladder
+taker_fee_bps = 5.0
+slippage_bps = 5.0
+funding_rate_annual = 0.10
+funding_mode = "pessimistic"  # pessimistic: long én short betalen | signed: long betaalt, short ontvangt
+maintenance_margin = 0.05   # fractie van notional (per venue kalibreren)
+liquidation_fee = 0.01      # fractie van notional verloren bij liquidatie
+min_liq_distance_vol = 3.0  # liquidatieprijs minstens 3 dag-standaardafwijkingen weg
 
 [notifications]
 # Discord: zet de webhook-URL in de env-variabele DISCORD_WEBHOOK_URL (nooit in dit bestand).

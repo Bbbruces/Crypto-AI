@@ -59,6 +59,32 @@ verschilt. De tests bewijzen dat:
 - `research_log/`: het experimentregister (alle pogingen, voor de Deflated Sharpe) en de teller
   voor de testperiode; `config/datasets.toml` legt vast welke periodes al gezien of verbrand zijn.
 
+## Long, short en leverage (perps, simulatie)
+
+Met `[perps] enabled = true` handelt de kern long, short en flat op een gesimuleerde
+perpetuals-venue (`SimPerpVenue`). Die simuleert:
+
+- **margin** over het hele account (cross-margin);
+- **funding** per bar. Standaard *pessimistisch*: long én short betalen. Met `signed` betalen
+  longs en ontvangen shorts;
+- **fees en slippage**;
+- **liquidatie** zodra het intrabar-extreem (de high of low van de bar) de onderhoudsmarge raakt.
+  Er wordt dan geliquideerd tegen de exacte liquidatieprijs, minus een liquidatiefee.
+
+Risicoregels (besluiten van 27-11-2026):
+
+| Regel | Waarde |
+|---|---|
+| Absoluut leverageplafond | **5×** (`perps.max_leverage`); een hoger plafond weigert te starten |
+| Live leverage | groeit mee met forward-bewijs: 1× → 2× (≥90 dagen, p<0,10) → 3× (≥180 dagen, p<0,05) → 5× (≥365 dagen, p<0,01, Sharpe ≥1,5) |
+| Liquidatiebuffer | de liquidatieprijs ligt minstens 3 dag-standaardafwijkingen van de koers |
+| Zachte breaker | bij −15%: plat, afkoelperiode, daarna verder |
+| **Harde stop** | bij **−25% vanaf de hoogste stand ooit**: plat tot handmatige vrijgave |
+
+De gewenste leverage stel je in via het volatiliteitsdoel (`risk.target_annual_vol`); de
+leverage is daarbij het plafond. Het snelle toernooifilter rekent ook met perps exact hetzelfde
+als de kern (`tests/test_perps.py`). Live perps-handel (Drift / Jupiter Perps) is nog niet gebouwd.
+
 ## Installatie
 
 ```bash

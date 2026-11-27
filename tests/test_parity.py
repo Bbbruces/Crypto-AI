@@ -28,6 +28,7 @@ def test_fast_sim_matches_core_engine(name, seed):
     cfg.portfolio.weighting = "equal"
     cfg.risk.high_vol_haircut = 1.0
     cfg.risk.max_drawdown = 1.0
+    cfg.risk.halt_drawdown = 1.0
     fee, slip = 10.0, 5.0
     venue = SimSpotVenue(10_000, fee, slip)
     orch = Orchestrator(cfg, venue=venue)

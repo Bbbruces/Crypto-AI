@@ -44,8 +44,9 @@ class RiskConfig:
     target_annual_vol: float = 0.40
     max_leverage: float = 1.0
     allow_short: bool = False
-    max_drawdown: float = 0.25
+    max_drawdown: float = 0.15      # soft breaker: flatten + cooldown, then resume (peak resets)
     cooldown_bars: int = 48
+    halt_drawdown: float = 0.25     # HARD stop from the all-time high: flat until a human resets it
     rebalance_threshold: float = 0.15
     high_vol_haircut: float = 0.5      # exposure multiplier in the high_vol regime
     gross_drift_tolerance: float = 0.02  # rebalance when drift pushes gross exposure this far over the cap
@@ -75,6 +76,22 @@ class SolanaConfig:
 
 
 @dataclass
+class PerpsConfig:
+    """Perpetual futures (long/short with leverage). Simulation only until a live perp
+    venue is built; the hard ceiling below is a user decision (2026-11-27)."""
+    enabled: bool = False
+    max_leverage: float = 5.0         # absolute ceiling, never exceeded
+    leverage: float = 1.0             # cap used in backtest/paper; live follows the evidence ladder
+    taker_fee_bps: float = 5.0
+    slippage_bps: float = 5.0
+    funding_rate_annual: float = 0.10
+    funding_mode: str = "pessimistic"  # pessimistic: longs AND shorts pay | signed: longs pay, shorts receive
+    maintenance_margin: float = 0.05  # fraction of notional (calibrate per venue)
+    liquidation_fee: float = 0.01     # fraction of notional lost when liquidated
+    min_liq_distance_vol: float = 3.0  # liquidation must be >= this many daily st.devs away
+
+
+@dataclass
 class LLMConfig:
     enabled: bool = False
     model: str = "claude-opus-5-5"
@@ -99,6 +116,7 @@ class Config:
     execution: ExecutionConfig = field(default_factory=ExecutionConfig)
     llm: LLMConfig = field(default_factory=LLMConfig)
     solana: SolanaConfig = field(default_factory=SolanaConfig)
+    perps: PerpsConfig = field(default_factory=PerpsConfig)
     notifications: NotificationsConfig = field(default_factory=NotificationsConfig)
 
 

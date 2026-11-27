@@ -38,8 +38,12 @@ class BacktestResult:
 
 def run_backtest(df: pd.DataFrame, cfg: Config, journal_path: Path | None = None,
                  llm_client: Any | None = None) -> BacktestResult:
-    broker = PaperBroker(cfg.execution.initial_cash, cfg.execution.fee_bps, cfg.execution.slippage_bps)
-    orch = Orchestrator(cfg, broker=broker, journal_path=journal_path, llm_client=llm_client)
+    if cfg.perps.enabled:
+        orch = Orchestrator(cfg, journal_path=journal_path, llm_client=llm_client)  # SimPerpVenue
+        broker = orch.venue
+    else:
+        broker = PaperBroker(cfg.execution.initial_cash, cfg.execution.fee_bps, cfg.execution.slippage_bps)
+        orch = Orchestrator(cfg, broker=broker, journal_path=journal_path, llm_client=llm_client)
     start = orch.warmup
     if len(df) <= start + 10:
         raise ValueError(f"Need more than {start + 10} bars, got {len(df)}")

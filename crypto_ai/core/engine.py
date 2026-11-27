@@ -27,6 +27,7 @@ class StepResult:
     rejected: list[str] = field(default_factory=list)
     equity: float = 0.0
     exposures: dict[str, float] = field(default_factory=dict)
+    events: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def gross_exposure(self) -> float:
@@ -35,12 +36,20 @@ class StepResult:
 
 class Engine:
     def __init__(self, cfg: Config, venue: Venue, weighting: str | None = None):
-        r, p = cfg.risk, cfg.portfolio
+        r, p, pp = cfg.risk, cfg.portfolio, cfg.perps
         self.venue = venue
         self.portfolio = PortfolioManager(p.perf_halflife, p.min_weight, p.regime_tilt, weighting or p.weighting)
-        self.risk = RiskManager(bars_per_year(cfg.market.timeframe), r.target_annual_vol, r.max_leverage,
-                                r.allow_short, r.max_drawdown, r.cooldown_bars,
-                                high_vol_haircut=r.high_vol_haircut)
+        if pp.enabled:
+            if pp.leverage > pp.max_leverage:
+                raise ValueError(f"perps.leverage {pp.leverage} exceeds the ceiling {pp.max_leverage}")
+            self.risk = RiskManager(bars_per_year(cfg.market.timeframe), r.target_annual_vol, pp.leverage,
+                                    True, r.max_drawdown, r.cooldown_bars, high_vol_haircut=r.high_vol_haircut,
+                                    maintenance_margin=pp.maintenance_margin,
+                                    min_liq_distance_vol=pp.min_liq_distance_vol, halt_drawdown=r.halt_drawdown)
+        else:
+            self.risk = RiskManager(bars_per_year(cfg.market.timeframe), r.target_annual_vol, r.max_leverage,
+                                    r.allow_short, r.max_drawdown, r.cooldown_bars,
+                                    high_vol_haircut=r.high_vol_haircut, halt_drawdown=r.halt_drawdown)
         self.execution = ExecutionManager(r.rebalance_threshold, max_gross=self.risk.max_gross,
                                           gross_tolerance=r.gross_drift_tolerance)
 
@@ -48,7 +57,10 @@ class Engine:
              signals: dict[str, dict[str, float]], regimes: dict[str, str],
              affinities: dict[str, dict[str, float]],
              advisor: Callable[[TargetPortfolio], float | None] | None = None,
-             trade: bool = True) -> StepResult:
+             trade: bool = True, lows: dict[str, float] | None = None,
+             highs: dict[str, float] | None = None) -> StepResult:
+        # 0. venue housekeeping for the bar that just closed (perps: liquidation check, funding)
+        events = self.venue.accrue(prices, lows, highs) if hasattr(self.venue, "accrue") else []
         # 1. observe the bar that just closed
         for a, r in bar_returns.items():
             self.risk.observe(a, r)
@@ -70,7 +82,7 @@ class Engine:
                            if trade else ([], []))
         equity = self.venue.equity(prices)
         exposures = {a: (self.venue.position(a) * prices[a] / equity if equity else 0.0) for a in prices}
-        return StepResult(str(timestamp), prices, target, decision, fills, rejected, equity, exposures)
+        return StepResult(str(timestamp), prices, target, decision, fills, rejected, equity, exposures, events)
 
     def state(self) -> dict[str, Any]:
         return {"risk": self.risk.state(), "portfolio": self.portfolio.state()}

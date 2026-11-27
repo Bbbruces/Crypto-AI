@@ -26,7 +26,7 @@ from .agents import LLMAnalystAgent, Message, MessageBus, NotifierAgent
 from .config import Config
 from .core.engine import Engine, StepResult
 from .core.signals import SignalBook
-from .core.venue import BrokerVenue, Venue
+from .core.venue import BrokerVenue, SimPerpVenue, Venue
 from .execution import Broker, PaperBroker
 from .strategies import build_strategies
 
@@ -40,6 +40,12 @@ class Orchestrator:
         self.bus = MessageBus(journal_path=journal_path)
         self.broker = broker or PaperBroker(cfg.execution.initial_cash, cfg.execution.fee_bps,
                                             cfg.execution.slippage_bps)
+        if venue is None and broker is None and cfg.perps.enabled:
+            pp = cfg.perps
+            from .config import bars_per_year
+            venue = SimPerpVenue(cfg.execution.initial_cash, pp.taker_fee_bps, pp.slippage_bps,
+                                 pp.funding_rate_annual, bars_per_year(cfg.market.timeframe), pp.funding_mode,
+                                 pp.maintenance_margin, pp.liquidation_fee)
         self.venue: Venue = venue or BrokerVenue(self.broker, self.asset)
         specs: list = list(cfg.strategies.enabled)
         weighting = cfg.portfolio.weighting
@@ -101,12 +107,13 @@ class Orchestrator:
     # the one decision cycle -----------------------------------------------------------------
     def _step(self, book: SignalBook, hist: dict[str, pd.DataFrame], ts, trade: bool = True) -> dict[str, Any]:
         self._histories = {a: df[df.index <= ts] for a, df in hist.items()} if self.llm else hist
-        prices, rets, signals, regimes = {}, {}, {}, {}
+        prices, rets, signals, regimes, lows, highs = {}, {}, {}, {}, {}, {}
         for a, df in hist.items():
             if ts not in df.index:
                 continue
             i = df.index.get_loc(ts)
             prices[a] = float(df["close"].iat[i])
+            lows[a], highs[a] = float(df["low"].iat[i]), float(df["high"].iat[i])
             rets[a] = prices[a] / float(df["close"].iat[i - 1]) - 1 if i > 0 else 0.0
             signals[a] = book.row(a, ts)
             reg = book.regime(a, ts)
@@ -126,7 +133,10 @@ class Orchestrator:
             return adv.payload.get("exposure_multiplier") if adv else None
 
         res: StepResult = self.engine.step(str(ts), prices, rets, signals, regimes, book.affinities,
-                                           advisor=advisor, trade=trade)
+                                           advisor=advisor, trade=trade, lows=lows, highs=highs)
+        for ev in res.events:
+            if ev["type"] == "liquidation":
+                self.bus.publish(Message("liquidation", "venue", ev, ts))
         d = res.decision
         for a, e in d.approved.items():
             self.bus.publish(Message("target", "risk", {"asset": a, "exposure": e, "reasons": d.reasons.get(a, []),
@@ -147,6 +157,8 @@ class Orchestrator:
             "target": d.approved.get(a, 0.0) if len(prices) == 1 else sum(abs(v) for v in d.approved.values()),
             "raw": res.target.exposures.get(a, 0.0),
             "regime": regimes.get(a),
+            "funding_paid": getattr(self.venue, "funding_paid", 0.0),
+            "liquidated": any(ev["type"] == "liquidation" for ev in res.events),
         }
         self.bus.publish(Message("status", "orchestrator", state, ts))
         return state

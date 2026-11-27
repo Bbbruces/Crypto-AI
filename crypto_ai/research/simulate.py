@@ -25,6 +25,11 @@ class SimConfig:
     vol_halflife: int = 48
     gross_tolerance: float = 0.02
     slippage_bps: float | None = None  # if set, cost_bps = fee + slippage, modelled exactly like the venue
+    perp: bool = False                 # perpetuals: no cash constraint, funding, maintenance margin
+    funding_rate_annual: float = 0.10
+    funding_mode: str = "pessimistic"
+    maintenance_margin: float = 0.05
+    liquidation_fee: float = 0.01
 
 
 def positions(signal: np.ndarray, close: np.ndarray, cfg: SimConfig) -> np.ndarray:
@@ -75,8 +80,8 @@ def metrics(ret: np.ndarray, pos: np.ndarray, bars_per_year: int) -> dict[str, f
     }
 
 
-def simulate_asset(signal: np.ndarray, close: np.ndarray, cfg: SimConfig
-                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def simulate_asset(signal: np.ndarray, close: np.ndarray, cfg: SimConfig, low: np.ndarray | None = None,
+                   high: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Drift-aware fast simulation (matches core.Engine with one asset, equal weights, no
     regime haircut and no drawdown breaker; see tests/test_parity.py).
 
@@ -102,16 +107,38 @@ def simulate_asset(signal: np.ndarray, close: np.ndarray, cfg: SimConfig
     ret = np.zeros(n)
     expo = np.zeros(n)
     traded = np.zeros(n, dtype=bool)
+    fund = cfg.funding_rate_annual / cfg.bars_per_year
+    mm, lf = cfg.maintenance_margin, cfg.liquidation_fee
     e = 0.0
+    dead = False
     for i in range(n):
-        if i > 0:
+        if dead:
+            continue  # account wiped out by a liquidation
+        liquidated = False
+        if i > 0 and cfg.perp and e != 0.0:
+            adverse = (low[i] if e > 0 else high[i]) if low is not None else close[i]
+            ra = adverse / close[i - 1] - 1
+            a = abs(e)
+            r_liq = (mm * a - 1) / (e - mm * a)  # move at which equity == maintenance
+            if (e > 0 and ra <= r_liq) or (e < 0 and ra >= r_liq):
+                remaining = max(0.0, (1 + e * r_liq) - lf * a * (1 + r_liq))
+                ret[i] = remaining - 1
+                e, liquidated = 0.0, True
+                if remaining <= 0:
+                    dead = True
+                    continue
+        if i > 0 and not liquidated:
             ret[i] = e * r[i]
             e = e * (1 + r[i]) / (1 + e * r[i]) if (1 + e * r[i]) != 0 else 0.0
+            if cfg.perp and e != 0.0:
+                f = abs(e) * fund if cfg.funding_mode == "pessimistic" else e * fund
+                ret[i] = (1 + ret[i]) * (1 - f) - 1
+                e = e / (1 - f)
         t = target[i]
         over = abs(e) > cfg.max_leverage * (1 + cfg.gross_tolerance) and abs(e) > abs(t)
         if abs(t - e) >= cfg.band or (t == 0.0 and e != 0.0) or over:
             d = t - e
-            if d > 0 and not cfg.allow_short:
+            if d > 0 and not cfg.perp:
                 # spot: no borrowing; a buy is capped at the cash available (1 - e of equity)
                 d = min(d, max(1.0 - e, 0.0) / ((1 + slip) * (1 + fee)))
             # equity lost to slippage and fees, as a fraction of pre-trade equity

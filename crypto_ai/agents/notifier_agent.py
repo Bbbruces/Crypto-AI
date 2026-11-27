@@ -15,7 +15,7 @@ SOLSCAN = "https://solscan.io/tx/"
 
 class NotifierAgent(Agent):
     name = "notifier"
-    subscribes = ("fill", "rejected", "target", "advice", "regime", "status")
+    subscribes = ("fill", "rejected", "target", "advice", "regime", "status", "liquidation")
 
     def __init__(self, bus: MessageBus, notifier: Any, symbol: str = "",
                  on_regime_change: bool = True, summary_every_bars: int = 6):
@@ -47,6 +47,10 @@ class NotifierAgent(Agent):
         desc = f"[Bekijk transactie]({SOLSCAN}{p['signature']})" if p.get("signature") else f"modus: {mode}"
         icon = "🟢" if side == "buy" else "🔴"
         self.notifier.send(f"{icon} {side.upper()} {self.symbol}", desc, level=side, fields=fields)
+
+    def _on_liquidation(self, p: dict[str, Any], ts) -> None:
+        self.notifier.send("💀 LIQUIDATIE", f"Equity {p['equity_before']:,.2f} → {p['equity_after']:,.2f} "
+                           f"(notional {p['notional']:,.2f})", level="error", mention=True)
 
     def _on_rejected(self, p: dict[str, Any], ts) -> None:
         self.notifier.send(f"⚠️ Trade geweigerd ({self.symbol})", p["reason"], level="warning")
