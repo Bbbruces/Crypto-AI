@@ -309,6 +309,45 @@ def cmd_league(args) -> None:
         n.send(f"🏆 Forward league — {days:.0f} dagen", "\n".join(lines))
 
 
+def cmd_data(args) -> None:
+    """Download history from a source and write a coverage/quality report (research_log/data/)."""
+    import json as _json
+
+    import pandas as pd
+
+    from .data.quality import quality_report
+    from .data.sources import get_source
+
+    out_dir = Path("research_log") / "data"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    report = {}
+    end = pd.Timestamp.now(tz="UTC")
+    for market in args.markets.split(","):
+        src = get_source(f"binance_{market}")
+        for sym in args.symbols.split(","):
+            for tf in args.timeframes.split(","):
+                df = src.ohlcv(sym, tf, args.start, end)
+                key = f"binance_{market}:{sym}:{tf}"
+                report[key] = quality_report(df, tf)
+                if len(df):
+                    df.to_csv(Path("data_cache") / f"{key.replace(':', '_')}.csv", index_label="timestamp")
+                print(key, report[key].get("bars"), report[key].get("start", "")[:10], "→",
+                      report[key].get("end", "")[:10], f"missing {report[key].get('missing_pct', 0)}%")
+            if market == "futures":
+                f = src.funding(sym, args.start, end)
+                key = f"binance_futures:{sym}:funding"
+                if len(f):
+                    f.to_csv(Path("data_cache") / f"{key.replace(':', '_')}.csv", index_label="timestamp")
+                    ann = f["funding_rate"] * (24 / f["interval_hours"].astype(float)) * 365
+                    report[key] = {"start": str(f.index[0]), "end": str(f.index[-1]), "events": int(len(f)),
+                                   "mean_annualized": round(float(ann.mean()), 4),
+                                   "share_negative": round(float((f["funding_rate"] < 0).mean()), 3)}
+                    print(key, report[key])
+    path = out_dir / "binance_coverage.json"
+    path.write_text(_json.dumps(report, indent=2))
+    print(f"report: {path}")
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(prog="crypto-ai", description="Multi-agent quant crypto trading")
@@ -380,6 +419,13 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--notify", action="store_true", help="post the leaderboard to Discord")
     p.add_argument("--config")
     p.set_defaults(func=cmd_league)
+
+    p = sub.add_parser("data", help="download history (Binance Public Data) + quality report")
+    p.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
+    p.add_argument("--markets", default="spot,futures")
+    p.add_argument("--timeframes", default="4h,1d")
+    p.add_argument("--start", default="2017-01-01")
+    p.set_defaults(func=cmd_data)
 
     p = sub.add_parser("notify-test", help="send a test message to the Discord webhook")
     p.add_argument("--config")
