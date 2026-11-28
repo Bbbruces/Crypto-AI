@@ -82,7 +82,8 @@ class RobustPortfolioManager:
          n / (n + `shrink_bars`), so a few good weeks barely move anything
       3. gate: agents whose shrunk Sharpe is <= `min_sharpe` are excluded
       4. risk budget: Hierarchical Risk Parity over the remaining agents' pnl covariance,
-         tilted by (1 + `perf_tilt` x shrunk Sharpe)
+         multiplied by the evidence above the hurdle, (shrunk Sharpe - min_sharpe) ** perf_tilt
+         (equal risk across weak and strong clusters destroyed value in development data)
       5. caps: at most `max_weight` per agent and `max_cluster_weight` per correlation
          cluster (clusters re-estimated at each rebalance)
       6. smoothing: weights move a fraction `smoothing` of the way to the target per rebalance
@@ -91,15 +92,20 @@ class RobustPortfolioManager:
     """
 
     def __init__(self, min_obs: int = 540, perf_halflife: int = 1095, shrink_bars: int = 1095,
-                 min_sharpe: float = 0.0, perf_tilt: float = 1.0, max_weight: float = 0.15,
-                 max_cluster_weight: float = 0.40, cluster_corr: float = 0.5, rebalance_every: int = 42,
-                 smoothing: float = 0.25, window: int = 2190, bars_per_year: int = 2190):
+                 min_sharpe: float = 0.25, perf_tilt: float = 1.0, max_weight: float = 0.15,
+                 max_cluster_weight: float = 0.60, cluster_corr: float = 0.5, rebalance_every: int = 42,
+                 smoothing: float = 0.25, window: int = 2190, bars_per_year: int = 2190,
+                 long_only: bool = False, vol_halflife: int = 48, cost_bps: float = 15.0):
         self.min_obs, self.shrink_bars, self.min_sharpe = min_obs, shrink_bars, min_sharpe
         self.alpha = 1 - math.exp(math.log(0.5) / perf_halflife)
         self.perf_tilt, self.max_weight, self.max_cluster_weight = perf_tilt, max_weight, max_cluster_weight
         self.cluster_dist = math.sqrt(max(0.0, 0.5 * (1 - cluster_corr)))
         self.rebalance_every, self.smoothing, self.window = rebalance_every, smoothing, window
         self.bpy = bars_per_year
+        self.long_only = long_only  # judge agents only on the side that can actually be traded
+        self.cost = cost_bps / 1e4    # turnover cost per unit of exposure change
+        self.vol_alpha = 1 - math.exp(math.log(0.5) / vol_halflife)
+        self.asset_var: dict[str, float] = {}
         self.weighting = "robust"
         self.prev: dict[tuple[str, str], float] = {}
         self.history: dict[str, list[float]] = {}
@@ -117,8 +123,23 @@ class RobustPortfolioManager:
             return
         self._ts = timestamp
         agents = {n for sig in signals.values() for n in sig}
+        # volatility-normalised bar returns, so agents are compared per unit of risk
+        z = {}
+        for a, r in bar_returns.items():
+            v = self.asset_var.get(a)
+            if v is not None and v > 0:
+                z[a] = r / math.sqrt(v)
+            self.asset_var[a] = r * r if v is None else (1 - self.vol_alpha) * v + self.vol_alpha * r * r
+        sig_now = {(a, n): (max(v, 0.0) if self.long_only else v) for a, sig in signals.items() for n, v in sig.items()}
         for n in agents:
-            pnl = [self.prev[(a, n)] * r for a, r in bar_returns.items() if (a, n) in self.prev]
+            pnl = []
+            for a in z:
+                if (a, n) not in self.prev:
+                    continue
+                held = max(self.prev[(a, n)], 0.0) if self.long_only else self.prev[(a, n)]
+                turnover = abs(sig_now.get((a, n), 0.0) - held)
+                # net of trading costs, in units of volatility (z): a churning agent pays for it
+                pnl.append(held * z[a] - self.cost * turnover / math.sqrt(self.asset_var[a]))
             if not pnl:
                 continue
             x = float(np.mean(pnl))
@@ -161,15 +182,17 @@ class RobustPortfolioManager:
             cov = np.cov(X.T) if len(keep) > 1 else np.array([[X.var()]])
             cov = np.atleast_2d(cov) + np.eye(len(keep)) * 1e-12
             base = hrp_weights(cov)
-            tilt = np.clip(1 + self.perf_tilt * np.array([scores[a] for a in keep]), 0.25, 3.0)
-            w = base * tilt
+            # risk budget proportional to the evidence above the hurdle: diversification only
+            # pays between sources that each have their own positive edge
+            evidence = np.array([scores[a] - self.min_sharpe for a in keep]) ** self.perf_tilt
+            w = base * evidence
             groups = None
             if len(keep) > 2:
                 sd = np.sqrt(np.diag(cov))
                 corr = np.clip(cov / np.outer(sd, sd), -1, 1)
                 groups = clusters_at(average_linkage(corr_distance(corr)), len(keep), self.cluster_dist)
             cap = max(self.max_weight, 1.0 / len(keep))  # caps must be feasible
-            w = cap_weights(w / w.sum(), cap, groups, max(self.max_cluster_weight, cap))
+            w = cap_weights(w / w.sum(), cap, groups, self.max_cluster_weight)
             target.update(dict(zip(keep, w)))
         new = {a: (1 - self.smoothing) * self.weights.get(a, 0.0) + self.smoothing * target[a] for a in agents}
         total = sum(new.values())

@@ -40,7 +40,10 @@ class Engine:
         self.venue = venue
         weighting = weighting or p.weighting
         if weighting == "robust":
-            self.portfolio = RobustPortfolioManager(bars_per_year=bars_per_year(cfg.market.timeframe))
+            self.portfolio = RobustPortfolioManager(bars_per_year=bars_per_year(cfg.market.timeframe),
+                                                    long_only=not (r.allow_short or pp.enabled),
+                                                    cost_bps=(pp.taker_fee_bps + pp.slippage_bps) if pp.enabled
+                                                    else cfg.execution.fee_bps + cfg.execution.slippage_bps)
         else:
             self.portfolio = PortfolioManager(p.perf_halflife, p.min_weight, p.regime_tilt, weighting)
         if pp.enabled:

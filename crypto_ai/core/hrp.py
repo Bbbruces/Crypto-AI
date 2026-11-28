@@ -117,29 +117,46 @@ def hrp_weights(cov: np.ndarray) -> np.ndarray:
 
 
 def cap_weights(w: np.ndarray, cap: float, groups: np.ndarray | None = None, group_cap: float | None = None,
-                iters: int = 50) -> np.ndarray:
-    """Iteratively cap single weights (and group sums), redistributing the excess pro rata."""
+                iters: int = 200) -> np.ndarray:
+    """Cap single weights at `cap` (always enforced when feasible) and group sums at `group_cap`
+    (enforced only as far as the other groups can absorb the excess within their own caps)."""
     w = np.asarray(w, dtype=float).copy()
     w /= w.sum()
-    for _ in range(iters):
-        changed = False
-        if cap and (w > cap + 1e-12).any():
-            over = w > cap
+    n = len(w)
+    cap = max(cap, 1.0 / n)
+
+    def fill(w, fixed):
+        """Water-filling: clip at cap, hand the excess to the unfixed weights below the cap."""
+        for _ in range(iters):
+            over = (w > cap + 1e-12) & ~fixed
+            if not over.any():
+                break
             excess = (w[over] - cap).sum()
             w[over] = cap
-            free = ~over
-            if free.any() and w[free].sum() > 0:
-                w[free] += excess * w[free] / w[free].sum()
-            changed = True
-        if groups is not None and group_cap:
+            room = ~fixed & (w < cap - 1e-12)
+            if not room.any() or w[room].sum() <= 0:
+                break
+            w[room] += excess * w[room] / w[room].sum()
+        return w
+
+    w = fill(w, np.zeros(n, dtype=bool))
+    if groups is not None and group_cap:
+        for _ in range(iters):
+            moved = False
             for g in np.unique(groups):
                 m = groups == g
                 s = w[m].sum()
-                if s > group_cap + 1e-12 and (~m).any():
-                    w[m] *= group_cap / s
-                    rest = ~m
-                    w[rest] += (s - group_cap) * w[rest] / w[rest].sum()
-                    changed = True
-        if not changed:
-            break
+                if s <= group_cap + 1e-9:
+                    continue
+                others = ~m
+                capacity = float(np.clip(cap - w[others], 0, None).sum())
+                cut = min(s - group_cap, capacity)
+                if cut <= 1e-12:
+                    continue
+                w[m] *= (s - cut) / s
+                room = others & (w < cap - 1e-12)
+                w[room] += cut * np.clip(cap - w[room], 0, None) / np.clip(cap - w[room], 0, None).sum()
+                moved = True
+            if not moved:
+                break
     return w / w.sum()

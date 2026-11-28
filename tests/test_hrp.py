@@ -39,3 +39,12 @@ def test_caps_per_weight_and_group():
     assert w.max() <= 0.4 + 1e-9 and w.sum() == pytest.approx(1)
     g = cap_weights(np.array([0.3, 0.3, 0.2, 0.2]), cap=0.5, groups=np.array([0, 0, 1, 1]), group_cap=0.5)
     assert g[:2].sum() == pytest.approx(0.5) and g[2:].sum() == pytest.approx(0.5)
+
+
+def test_conflicting_caps_never_break_the_per_weight_cap():
+    # 10 trend agents in one group + 2 singletons; group cap 0.6 is infeasible with cap 0.15
+    w0 = np.array([0.08] * 10 + [0.1, 0.1])
+    groups = np.array([0] * 10 + [1, 2])
+    w = cap_weights(w0, cap=0.15, groups=groups, group_cap=0.6)
+    assert w.max() <= 0.15 + 1e-9 and w.sum() == pytest.approx(1)
+    assert w[:10].sum() == pytest.approx(0.7)  # relaxed: the singletons are full at 15% each
