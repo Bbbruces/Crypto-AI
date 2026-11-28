@@ -34,6 +34,8 @@ class SimSpotVenue:
         self.fee = fee_bps / 1e4
         self.slippage = slippage_bps / 1e4
         self.fees_paid = 0.0
+        self.slippage_paid = 0.0        # cost of filling away from the mark price
+        self.traded_notional = 0.0      # sum of |trade value| at the mark price (for turnover)
         self.trades = 0
         self.rejections: list[str] = []
 
@@ -65,6 +67,8 @@ class SimSpotVenue:
         self.cash -= notional + fee
         self.units[asset] = held + delta
         self.fees_paid += fee
+        self.slippage_paid += abs(delta) * price * self.slippage
+        self.traded_notional += abs(delta) * price
         self.trades += 1
         return {"asset": asset, "side": "buy" if delta > 0 else "sell", "qty": abs(delta),
                 "price": fill_price, "notional": abs(notional), "fee": fee, "mode": "paper",

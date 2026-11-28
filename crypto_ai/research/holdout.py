@@ -144,6 +144,19 @@ def evaluate(name: str, path: Path = HOLDOUT_REGISTRY, datasets_path: Path = DAT
     return result
 
 
+def load_burned_holdout(symbols: list[str], datasets_path: Path = DATASETS) -> dict[str, pd.DataFrame]:
+    """Read-only access to the final holdout for REPORTING and DIAGNOSIS only. Refuses while the
+    holdout is still sealed, so it can never feed a selection before its one evaluation."""
+    from .datasets import burned
+    from .league import binance_histories
+
+    h = splits(datasets_path)["final_holdout"]
+    if not burned(h.start, h.end, datasets_path):
+        raise PermissionError("the final holdout is still sealed; evaluate a pre-registered candidate first")
+    hist = binance_histories(symbols, "spot", end=h.end)
+    return {s: d[d.index < h.end] for s, d in hist.items()}
+
+
 def _burn_holdout(h, datasets_path: Path, name: str) -> None:
     text = datasets_path.read_text()
     marker = f'reason = "Final holdout geëvalueerd ({name})'

@@ -40,5 +40,11 @@
     "sum_ret_forward": -0.04070613623101993,
     "sum_abs_expo": 53.35147693713117,
     "n": 1300
+  },
+  "BIN TSMOM (spot)": {
+    "engine": 2,
+    "sum_ret_forward": -0.17618632389601596,
+    "sum_abs_expo": 118.82344802622144,
+    "n": 1300
   }
 }

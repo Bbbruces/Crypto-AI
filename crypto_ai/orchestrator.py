@@ -34,7 +34,7 @@ from .strategies import build_strategies
 class Orchestrator:
     def __init__(self, cfg: Config, broker: Broker | None = None,
                  journal_path: Path | None = None, llm_client: Any | None = None,
-                 notifier: Any | None = None, venue: Venue | None = None):
+                 notifier: Any | None = None, venue: Venue | None = None, strategies: list | None = None):
         self.cfg = cfg
         self.asset = cfg.market.symbol  # primary asset (single-market mode)
         self.bus = MessageBus(journal_path=journal_path)
@@ -58,7 +58,8 @@ class Orchestrator:
         if cfg.strategies.champion_file:
             champ = json.loads(Path(cfg.strategies.champion_file).read_text())
             specs, weighting = champ["strategies"], champ.get("weighting", weighting)
-        self.strategies = build_strategies(specs)
+        # explicit strategy objects (e.g. research benchmarks) bypass the agent registry
+        self.strategies = list(strategies) if strategies is not None else build_strategies(specs)
         self.engine = Engine(cfg, self.venue, weighting)
         self.llm: LLMAnalystAgent | None = None
         if cfg.llm.enabled:

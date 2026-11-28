@@ -1141,5 +1141,31 @@
     "note": "band gekozen op development (Sharpe 0,94\u21921,44); na mislukte holdout",
     "engine_version": 2,
     "created": "2026-11-28T13:42:11+00:00"
+  },
+  {
+    "name": "BIN TSMOM (spot)",
+    "kind": "engine",
+    "spec": {
+      "strategies": [
+        "momentum"
+      ],
+      "weighting": "equal",
+      "symbols": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ],
+      "perps": false,
+      "leverage": 1.0,
+      "target_vol": 0.4,
+      "initial_cash": 10000.0,
+      "config": {}
+    },
+    "tokens": [],
+    "timeframe": "4h",
+    "registered_at": "2026-11-27 20:00:00+00:00",
+    "note": "toegevoegd na holdout-diagnose 28-11-2026; alleen forward telt, holdout is geen bewijs",
+    "engine_version": 2,
+    "created": "2026-11-28T14:36:27+00:00"
   }
 ]
