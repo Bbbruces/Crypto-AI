@@ -57,8 +57,11 @@ class Engine:
             self.risk = RiskManager(bars_per_year(cfg.market.timeframe), r.target_annual_vol, r.max_leverage,
                                     r.allow_short, r.max_drawdown, r.cooldown_bars,
                                     high_vol_haircut=r.high_vol_haircut, halt_drawdown=r.halt_drawdown)
+        cost = ((pp.taker_fee_bps + pp.slippage_bps) if pp.enabled
+                else cfg.execution.fee_bps + cfg.execution.slippage_bps) / 1e4
         self.execution = ExecutionManager(r.rebalance_threshold, max_gross=self.risk.max_gross,
-                                          gross_tolerance=r.gross_drift_tolerance)
+                                          gross_tolerance=r.gross_drift_tolerance, band_mode=r.band_mode,
+                                          band_k=r.band_k, cost=cost, vol_ref=r.target_annual_vol)
         # last known price per asset: a held asset without a bar (data gap, oracle outage) is
         # marked at its last price instead of being dropped from equity (which showed up as a
         # phantom loss and tripped the hard stop). Past information only; no trading in it.
@@ -97,7 +100,8 @@ class Engine:
         # 4. risk: final authority
         decision = self.risk.decide(str(timestamp), target.exposures, regimes, advice)
         # 5. execution
-        fills, rejected = (self.execution.execute(str(timestamp), decision.approved, marks, self.venue)
+        fills, rejected = (self.execution.execute(str(timestamp), decision.approved, marks, self.venue,
+                                                   vols=decision.realized_vol)
                            if trade else ([], []))
         equity = self.venue.equity(marks)
         exposures = {a: (self.venue.position(a) * marks[a] / equity if equity else 0.0) for a in marks}

@@ -116,7 +116,7 @@ def binance_histories(symbols: list[str], market: str = "spot", timeframe: str =
 V2_FROZEN_DEFAULTS = {
     "risk": {"target_annual_vol": 0.40, "max_leverage": 1.0, "allow_short": False, "max_drawdown": 0.15,
              "cooldown_bars": 48, "halt_drawdown": 0.25, "rebalance_threshold": 0.15, "gross_drift_tolerance": 0.02,
-             "high_vol_haircut": 0.5},
+             "high_vol_haircut": 0.5, "band_mode": "absolute", "band_k": 2.0},
     "execution": {"fee_bps": 10.0, "slippage_bps": 5.0},
     "perps": {"enabled": False, "max_leverage": 5.0, "leverage": 1.0, "taker_fee_bps": 5.0, "slippage_bps": 5.0,
               "funding_rate_annual": 0.10, "funding_mode": "pessimistic", "maintenance_margin": 0.05,

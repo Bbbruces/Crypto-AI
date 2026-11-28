@@ -50,6 +50,8 @@ class RiskConfig:
     rebalance_threshold: float = 0.15
     high_vol_haircut: float = 0.5      # exposure multiplier in the high_vol regime
     gross_drift_tolerance: float = 0.02  # rebalance when drift pushes gross exposure this far over the cap
+    band_mode: str = "absolute"        # absolute | relative | dynamic (see core/execution.py)
+    band_k: float = 2.0                # scale of the dynamic band
 
 
 @dataclass
