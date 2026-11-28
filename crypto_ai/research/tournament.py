@@ -44,6 +44,7 @@ _FUNDING: dict[str, np.ndarray] = {}
 _REGIMES: pd.Series | None = None
 _VAL_FOLDS = 3
 FOLD_CAP = 3.0
+_CORE: dict | None = None        # marginal objective: {"res": results of the core, "w": weight, "base": scores}
 
 Member = tuple[str, tuple[tuple[str, Any], ...]]
 
@@ -98,6 +99,8 @@ class TournamentConfig:
     cuts: tuple[str, str] | None = None  # explicit (validation start, validation end); overrides `split`
     val_folds: int = 3
     shortlist: int = 10          # dev_cv_val: champion = best validation among the top-N on development
+    objective: str = "standalone"  # standalone | marginal: improvement of a core portfolio when the candidate joins
+    core_weight: float = 0.2       # marginal: sleeve weight given to the candidate inside the core portfolio
     min_trades: int = 3
     consistency_penalty: float = 0.25
     seed: int = 42
@@ -179,6 +182,16 @@ def extended_score(results, lo, hi, folds: int, min_trades: int, penalty: float)
             "avg_trades": float(trades), "asset_sharpe": dict(zip(rets, asset_sh))}
 
 
+def blend(core: dict, cand: dict, w: float) -> dict:
+    """Portfolio with the candidate's sleeve at weight w and the core at 1 - w (per asset)."""
+    out = {}
+    for sym in core:
+        rc, ec = core[sym]
+        rk, ek = cand[sym]
+        out[sym] = ((1 - w) * rc + w * rk, (1 - w) * ec + w * ek)
+    return out
+
+
 def _worker_signal(args):
     m, sym = args
     return (m, sym), _signal(m, sym)
@@ -191,10 +204,18 @@ def _worker_eval(args):
         out = score(res, cuts, [p for p in periods if p not in ("cv", "devx", "valx")], penalty, min_trades)
         if "cv" in periods:
             out["cv"] = _cv_score(res, cuts, penalty, min_trades)
+        if _CORE is not None:
+            res = blend(_CORE["res"], res, _CORE["w"])
         if "devx" in periods:
             out["devx"] = extended_score(res, None, cuts[0], _FOLDS, min_trades, penalty)
         if "valx" in periods:
             out["valx"] = extended_score(res, cuts[0], cuts[1], _VAL_FOLDS, min_trades, penalty)
+        if _CORE is not None:  # marginal fitness = improvement over the core portfolio alone
+            for k in ("devx", "valx"):
+                if k in out:
+                    out[k]["standalone_fitness"] = None
+                    out[k]["fitness"] = out[k]["fitness"] - _CORE["base"][k]["fitness"]
+                    out[k]["marginal_sharpe"] = out[k]["sharpe"] - _CORE["base"][k]["sharpe"]
         return out
     except Exception as exc:  # a broken parameter combo should not kill the tournament
         return {"error": f"{type(exc).__name__}: {exc}"}
@@ -287,6 +308,8 @@ class Tournament:
         self.prior_trials = 0  # trials of earlier real-data runs (from the registry)
         self.evaluated: dict[tuple[Member, ...], Candidate] = {}
         self.history: list[dict[str, Any]] = []
+        global _CORE
+        _CORE = None
         start = min(df.index[0] for df in universe.values())
         end = max(df.index[-1] for df in universe.values())
         span = end - start
@@ -300,6 +323,19 @@ class Tournament:
             self.sel, self.pick, self.eval_periods = "cv", "cv", ("cv",)
         else:
             self.sel, self.pick, self.eval_periods = "train", "val", ("train", "val")
+
+    def set_core(self, members: tuple[Member, ...], weight: float) -> dict[str, Any]:
+        """Marginal objective: score candidates by how much they improve this core portfolio."""
+        global _CORE
+        _CORE = None
+        self._evaluate([Candidate(members, "core")], periods=("devx",))  # warms the signal cache
+        res = _simulate(members)
+        base = {"devx": extended_score(res, None, self.cuts[0], _FOLDS, self.cfg.min_trades, self.cfg.consistency_penalty),
+                "valx": extended_score(res, self.cuts[0], self.cuts[1], _VAL_FOLDS, self.cfg.min_trades,
+                                       self.cfg.consistency_penalty)}
+        self.evaluated.clear()
+        _CORE = {"res": res, "w": weight, "base": base}
+        return base
 
     # ---- variation operators ---------------------------------------------------
     def _mutate_member(self, m: Member, scale: float = 0.3) -> Member:

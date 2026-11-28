@@ -1,0 +1,170 @@
+{
+  "alle 70, gelijk": {
+    "dev": {
+      "ret": 1.1857024996088632,
+      "cagr": 0.16944632176703855,
+      "sharpe": 0.9638608449999129,
+      "sortino": 0.6656401129097524,
+      "maxdd": 0.1964204451958531,
+      "calmar": 0.8626715085493348,
+      "regimes": {
+        "bull": 3.01,
+        "bear": -0.29,
+        "sideways": 0.46
+      }
+    },
+    "val": {
+      "ret": 0.9222722510539669,
+      "cagr": 0.5468229415605865,
+      "sharpe": 2.4283231412578963,
+      "sortino": 2.3632137949920784,
+      "maxdd": 0.0831785969503196,
+      "calmar": 6.574082295319187,
+      "regimes": {
+        "bull": 1.85,
+        "sideways": 2.93
+      }
+    },
+    "trades": 621,
+    "expo": 0.11465174570082662,
+    "secs": 18
+  },
+  "alle 70, robuuste PM": {
+    "dev": {
+      "ret": -0.23831018510755086,
+      "cagr": -0.053034805487260805,
+      "sharpe": -0.7822710152901471,
+      "sortino": -0.36803945249485814,
+      "maxdd": 0.24297420408481074,
+      "calmar": -0.21827339938007936,
+      "regimes": {
+        "bull": 0.57,
+        "bear": -2.03,
+        "sideways": -1.29
+      }
+    },
+    "val": {
+      "ret": 0.0,
+      "cagr": 0.0,
+      "sharpe": NaN,
+      "sortino": NaN,
+      "maxdd": 0.0,
+      "calmar": NaN,
+      "regimes": {
+        "bull": NaN,
+        "sideways": NaN
+      }
+    },
+    "trades": 922,
+    "expo": 0.028562328467430932,
+    "secs": 28,
+    "final_weights_top": [
+      [
+        "ad_line",
+        0.15
+      ],
+      [
+        "connors_rsi2",
+        0.15
+      ],
+      [
+        "ibs",
+        0.15
+      ],
+      [
+        "turn_of_month",
+        0.132
+      ],
+      [
+        "day_of_week",
+        0.085
+      ],
+      [
+        "ar_forecast",
+        0.058
+      ],
+      [
+        "hour_of_day",
+        0.049
+      ],
+      [
+        "stochastic",
+        0.04
+      ],
+      [
+        "squeeze",
+        0.036
+      ],
+      [
+        "pivots",
+        0.031
+      ],
+      [
+        "williams_r",
+        0.022
+      ],
+      [
+        "vol_breakout",
+        0.015
+      ]
+    ],
+    "n_nonzero": 20
+  },
+  "toernooikampioen (gelijk)": {
+    "dev": {
+      "ret": 9.980348717968296,
+      "cagr": 0.6155241969780005,
+      "sharpe": 1.5847668047158976,
+      "sortino": 1.291991081689158,
+      "maxdd": 0.3309184577837897,
+      "calmar": 1.8600479438356445,
+      "regimes": {
+        "bull": 3.45,
+        "bear": 1.31,
+        "sideways": 0.74
+      }
+    },
+    "val": {
+      "ret": 0.0,
+      "cagr": 0.0,
+      "sharpe": NaN,
+      "sortino": NaN,
+      "maxdd": 0.0,
+      "calmar": NaN,
+      "regimes": {
+        "bull": NaN,
+        "sideways": NaN
+      }
+    },
+    "trades": 630,
+    "expo": 0.1451853000389456,
+    "secs": 11
+  },
+  "buy & hold (gelijk gewogen)": {
+    "dev": {
+      "ret": 1.7944282005057333,
+      "cagr": 0.22840105366648755,
+      "sharpe": 0.6785594948548169,
+      "sortino": 0.8750198776976859,
+      "maxdd": 0.8810779241490457,
+      "calmar": 0.25922911856755426,
+      "regimes": {
+        "bull": 3.8,
+        "bear": -1.82,
+        "sideways": 0.38
+      }
+    },
+    "val": {
+      "ret": 4.974260251578532,
+      "cagr": 2.297263774913776,
+      "sharpe": 2.34233161507054,
+      "sortino": 3.1925894234844985,
+      "maxdd": 0.28252525380351956,
+      "calmar": 8.131180289148219,
+      "regimes": {
+        "bull": 2.01,
+        "sideways": 2.69
+      }
+    }
+  }
+}

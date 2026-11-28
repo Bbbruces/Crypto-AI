@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 from ..config import Config, bars_per_year
 from .execution import ExecutionManager
-from .portfolio import PortfolioManager
+from .portfolio import PortfolioManager, RobustPortfolioManager
 from .risk import RiskManager
 from .types import Fill, RiskDecision, TargetPortfolio
 from .venue import Venue
@@ -38,7 +38,11 @@ class Engine:
     def __init__(self, cfg: Config, venue: Venue, weighting: str | None = None):
         r, p, pp = cfg.risk, cfg.portfolio, cfg.perps
         self.venue = venue
-        self.portfolio = PortfolioManager(p.perf_halflife, p.min_weight, p.regime_tilt, weighting or p.weighting)
+        weighting = weighting or p.weighting
+        if weighting == "robust":
+            self.portfolio = RobustPortfolioManager(bars_per_year=bars_per_year(cfg.market.timeframe))
+        else:
+            self.portfolio = PortfolioManager(p.perf_halflife, p.min_weight, p.regime_tilt, weighting)
         if pp.enabled:
             if pp.leverage > pp.max_leverage:
                 raise ValueError(f"perps.leverage {pp.leverage} exceeds the ceiling {pp.max_leverage}")
@@ -66,6 +70,8 @@ class Engine:
             self.risk.observe(a, r)
         self.risk.observe_equity(self.venue.equity(prices))
         # 2. portfolio: combine agent signals per asset
+        if hasattr(self.portfolio, "begin_bar"):
+            self.portfolio.begin_bar(timestamp, bar_returns, signals)
         target = TargetPortfolio(str(timestamp), {})
         for a in prices:
             exp, w = self.portfolio.combine(a, signals.get(a, {}), affinities, regimes.get(a, "range"),

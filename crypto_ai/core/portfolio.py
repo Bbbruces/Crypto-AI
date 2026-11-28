@@ -69,3 +69,128 @@ class PortfolioManager:
         return {"prev": {f"{a}|{n}": v for (a, n), v in self.prev.items()},
                 "mean": {f"{a}|{n}": v for (a, n), v in self.mean.items()},
                 "var": {f"{a}|{n}": v for (a, n), v in self.var.items()}}
+
+
+class RobustPortfolioManager:
+    """Portfolio-level agent allocation (phase 3).
+
+    Each bar, every agent's pnl proxy (previous signal x bar return, averaged over assets)
+    is recorded. Every `rebalance_every` bars the target weights are rebuilt:
+
+      1. probation: agents observed for fewer than `min_obs` bars get no weight
+      2. long-horizon evidence: EWMA Sharpe (halflife `perf_halflife`) shrunk towards zero by
+         n / (n + `shrink_bars`), so a few good weeks barely move anything
+      3. gate: agents whose shrunk Sharpe is <= `min_sharpe` are excluded
+      4. risk budget: Hierarchical Risk Parity over the remaining agents' pnl covariance,
+         tilted by (1 + `perf_tilt` x shrunk Sharpe)
+      5. caps: at most `max_weight` per agent and `max_cluster_weight` per correlation
+         cluster (clusters re-estimated at each rebalance)
+      6. smoothing: weights move a fraction `smoothing` of the way to the target per rebalance
+
+    Until any agent is eligible, all agents are weighted equally.
+    """
+
+    def __init__(self, min_obs: int = 540, perf_halflife: int = 1095, shrink_bars: int = 1095,
+                 min_sharpe: float = 0.0, perf_tilt: float = 1.0, max_weight: float = 0.15,
+                 max_cluster_weight: float = 0.40, cluster_corr: float = 0.5, rebalance_every: int = 42,
+                 smoothing: float = 0.25, window: int = 2190, bars_per_year: int = 2190):
+        self.min_obs, self.shrink_bars, self.min_sharpe = min_obs, shrink_bars, min_sharpe
+        self.alpha = 1 - math.exp(math.log(0.5) / perf_halflife)
+        self.perf_tilt, self.max_weight, self.max_cluster_weight = perf_tilt, max_weight, max_cluster_weight
+        self.cluster_dist = math.sqrt(max(0.0, 0.5 * (1 - cluster_corr)))
+        self.rebalance_every, self.smoothing, self.window = rebalance_every, smoothing, window
+        self.bpy = bars_per_year
+        self.weighting = "robust"
+        self.prev: dict[tuple[str, str], float] = {}
+        self.history: dict[str, list[float]] = {}
+        self.n_obs: dict[str, int] = {}
+        self.mean: dict[str, float] = {}
+        self.var: dict[str, float] = {}
+        self.weights: dict[str, float] = {}
+        self._bar = 0
+        self._ts = None
+        self.last_rebalance: dict = {}
+
+    # -- performance bookkeeping --------------------------------------------------------
+    def begin_bar(self, timestamp, bar_returns: dict[str, float], signals: dict[str, dict[str, float]]) -> None:
+        if timestamp == self._ts:
+            return
+        self._ts = timestamp
+        agents = {n for sig in signals.values() for n in sig}
+        for n in agents:
+            pnl = [self.prev[(a, n)] * r for a, r in bar_returns.items() if (a, n) in self.prev]
+            if not pnl:
+                continue
+            x = float(np.mean(pnl))
+            h = self.history.setdefault(n, [])
+            h.append(x)
+            if len(h) > self.window:
+                del h[0]
+            self.n_obs[n] = self.n_obs.get(n, 0) + 1
+            m, v = self.mean.get(n, 0.0), self.var.get(n, 0.0)
+            self.mean[n] = (1 - self.alpha) * m + self.alpha * x
+            self.var[n] = (1 - self.alpha) * (v + self.alpha * (x - m) ** 2)
+        for a, sig in signals.items():
+            for n, v in sig.items():
+                self.prev[(a, n)] = v
+        if not self.weights:
+            self.weights = {n: 1 / len(agents) for n in agents} if agents else {}
+        self._bar += 1
+        if self._bar % self.rebalance_every == 0:
+            self._rebalance(sorted(agents))
+
+    def shrunk_sharpe(self, agent: str) -> float:
+        n = self.n_obs.get(agent, 0)
+        if n == 0:
+            return 0.0
+        raw = self.mean.get(agent, 0.0) / math.sqrt(self.var.get(agent, 0.0) + 1e-18) * math.sqrt(self.bpy)
+        return raw * n / (n + self.shrink_bars)
+
+    def _rebalance(self, agents: list[str]) -> None:
+        from .hrp import average_linkage, cap_weights, clusters_at, corr_distance, hrp_weights
+
+        eligible = [a for a in agents if self.n_obs.get(a, 0) >= self.min_obs]
+        if not eligible:
+            return  # keep equal weights during the initial observation period
+        scores = {a: self.shrunk_sharpe(a) for a in eligible}
+        keep = [a for a in eligible if scores[a] > self.min_sharpe]
+        target = {a: 0.0 for a in agents}
+        if keep:
+            L = min(len(self.history[a]) for a in keep)
+            X = np.array([self.history[a][-L:] for a in keep]).T
+            cov = np.cov(X.T) if len(keep) > 1 else np.array([[X.var()]])
+            cov = np.atleast_2d(cov) + np.eye(len(keep)) * 1e-12
+            base = hrp_weights(cov)
+            tilt = np.clip(1 + self.perf_tilt * np.array([scores[a] for a in keep]), 0.25, 3.0)
+            w = base * tilt
+            groups = None
+            if len(keep) > 2:
+                sd = np.sqrt(np.diag(cov))
+                corr = np.clip(cov / np.outer(sd, sd), -1, 1)
+                groups = clusters_at(average_linkage(corr_distance(corr)), len(keep), self.cluster_dist)
+            cap = max(self.max_weight, 1.0 / len(keep))  # caps must be feasible
+            w = cap_weights(w / w.sum(), cap, groups, max(self.max_cluster_weight, cap))
+            target.update(dict(zip(keep, w)))
+        new = {a: (1 - self.smoothing) * self.weights.get(a, 0.0) + self.smoothing * target[a] for a in agents}
+        total = sum(new.values())
+        self.weights = {a: v / total for a, v in new.items()} if total > 0 else new
+        self.last_rebalance = {"eligible": len(eligible), "kept": len(keep), "target": target}
+
+    # -- same interface as PortfolioManager ---------------------------------------------------
+    def sharpe(self, asset: str, agent: str) -> float:
+        return self.shrunk_sharpe(agent)
+
+    def combine(self, asset: str, signals: dict[str, float], affinities, regime: str,
+                bar_return: float) -> tuple[float, dict[str, float]]:
+        if not signals:
+            return 0.0, {}
+        w = {n: self.weights.get(n, 1 / len(signals)) for n in signals}
+        total = sum(w.values())
+        if total <= 0:
+            return 0.0, w
+        exp = sum(w[n] * signals[n] for n in signals) / total
+        return float(np.clip(exp, -1, 1)), {n: v / total for n, v in w.items()}
+
+    def state(self) -> dict:
+        return {"weights": dict(self.weights), "n_obs": dict(self.n_obs), "mean": dict(self.mean),
+                "var": dict(self.var)}

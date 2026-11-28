@@ -156,12 +156,19 @@ def cmd_research(args) -> None:
                     funding_rate_annual=pp.funding_rate_annual, maintenance_margin=pp.maintenance_margin,
                     liquidation_fee=pp.liquidation_fee)
     tcfg = TournamentConfig(generations=args.generations, seed=args.seed, workers=args.workers, folds=args.folds,
-                            selection="dev_cv_val", cuts=(str(sp["validation"].start), str(sp["validation"].end)))
+                            selection="dev_cv_val", cuts=(str(sp["validation"].start), str(sp["validation"].end)),
+                            objective=args.objective, core_weight=args.core_weight)
     out = _run_dir(args.out)
     out = out.rename(out.parent / f"research-{out.name}{'-null' if args.null else ''}")
     t = Tournament(universe, sim, tcfg, out, funding=funding, regimes=None if args.null else regimes)
     if not args.null:
         t.prior_trials = registry.cumulative_trials()
+    if args.objective == "marginal":
+        from .research.tournament import member as _member
+        core = tuple(_member(n) for n in sorted(__import__("crypto_ai.strategies", fromlist=["REGISTRY"]).REGISTRY))
+        base = t.set_core(core, args.core_weight)
+        print(f"doel: MARGINALE bijdrage aan de kernportefeuille 'alle 70 gelijk' (gewicht kandidaat {args.core_weight:.0%}); "
+              f"kern dev-fitness {base['devx']['fitness']:+.2f}, val-fitness {base['valx']['fitness']:+.2f}")
     print(f"universe {', '.join(f'{s} {d.index[0]:%Y-%m}' for s, d in universe.items())} → {sp['validation'].end:%Y-%m-%d} "
           f"| {'long/short perps ' + str(args.leverage) + 'x' if args.short else 'long-only spot'} | "
           f"development < {t.cuts[0]:%Y-%m-%d} ≤ validation < {t.cuts[1]:%Y-%m-%d} | holdout: gesloten")
@@ -191,6 +198,56 @@ def cmd_research(args) -> None:
     for k, v in final["verdict"].items():
         print(f"  [{'x' if v else ' '}] {k}")
     print(f"results: {out}")
+
+
+def cmd_analyze_agents(args) -> None:
+    """Phase 3.1: correlation, clusters, overlap and marginal contribution of the 70 agents
+    on the DEVELOPMENT period only."""
+    import json as _json
+
+    from .config import bars_per_year
+    from .research.agent_analysis import agent_sleeves, analyse
+    from .research.datasets import splits
+    from .research.simulate import SimConfig
+    from .research.tournament import Tournament, TournamentConfig
+    from .research.universe_binance import load_binance_universe, market_regimes
+
+    cfg = load_config(args.config)
+    universe, funding = load_binance_universe(args.symbols.split(","), "4h")
+    sp = splits()
+    pp = cfg.perps
+    sim = SimConfig(bars_per_year=2190, target_vol=args.target_vol, max_leverage=args.leverage, allow_short=args.short,
+                    band=cfg.risk.rebalance_threshold,
+                    cost_bps=(pp.taker_fee_bps + pp.slippage_bps) if args.short else cfg.execution.fee_bps + cfg.execution.slippage_bps,
+                    slippage_bps=pp.slippage_bps if args.short else cfg.execution.slippage_bps,
+                    gross_tolerance=cfg.risk.gross_drift_tolerance, perp=args.short)
+    out = _run_dir(args.out)
+    t = Tournament(universe, sim, TournamentConfig(selection="dev_cv_val", workers=args.workers,
+                                                   cuts=(str(sp["validation"].start), str(sp["validation"].end))),
+                   out, funding=funding, regimes=market_regimes(universe))
+    sleeves = agent_sleeves(t, hi=t.cuts[0])
+    rep = analyse(sleeves, bars_per_year("4h"), cluster_threshold=args.cluster_threshold)
+    name = f"agent_analysis_{'longshort' if args.short else 'longonly'}.json"
+    path = Path("research_log") / name
+    path.write_text(_json.dumps(rep, indent=2))
+    sleeves.to_csv(out / "sleeves_development.csv")
+    print(f"agents actief: {rep['agents']} | effectief onafhankelijke strategieën: {rep['effective_independent_bets']} | "
+          f"gem. paarcorrelatie {rep['mean_pairwise_corr']:.2f}")
+    print(f"Sharpe gelijk gewogen {rep['equal_weight_sharpe']:.2f} | HRP {rep['hrp_sharpe']:.2f}")
+    print(f"\n{len(rep['clusters'])} clusters (corr ≳ {1 - 2 * args.cluster_threshold ** 2:.2f}):")
+    for c in rep["clusters"][:12]:
+        print(f"  [{len(c):>2}] " + ", ".join(c[:10]) + (" …" if len(c) > 10 else ""))
+    print(f"\n{len(rep['overlapping_pairs'])} paren met correlatie ≥ 0,8, sterkste:")
+    for a, b, r in rep["overlapping_pairs"][:8]:
+        print(f"  {a:<20} ~ {b:<20} {r:.2f}")
+    mc = list(rep["marginal_contribution"].items())
+    print("\nGrootste marginale bijdrage (Sharpe van het geheel daalt het meest zonder dit agent):")
+    for n, v in mc[:8]:
+        print(f"  {n:<20} {v:+.3f}   (solo Sharpe {rep['standalone_sharpe'][n]:+.2f})")
+    print("Meest schadelijk (het geheel wordt béter zonder):")
+    for n, v in mc[-6:]:
+        print(f"  {n:<20} {v:+.3f}   (solo Sharpe {rep['standalone_sharpe'][n]:+.2f})")
+    print(f"\nrapport: {path}")
 
 
 def cmd_tournament(args) -> None:
@@ -475,8 +532,21 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--null", action="store_true", help="joint block-bootstrap null (no predictability)")
     p.add_argument("--null-seed", type=int, default=0)
+    p.add_argument("--objective", choices=["standalone", "marginal"], default="standalone")
+    p.add_argument("--core-weight", type=float, default=0.2)
     p.add_argument("--out", default="runs")
     p.set_defaults(func=cmd_research)
+
+    p = sub.add_parser("analyze-agents", help="phase 3.1: correlation/clusters/marginal contribution (development only)")
+    p.add_argument("--config")
+    p.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
+    p.add_argument("--short", action="store_true")
+    p.add_argument("--leverage", type=float, default=1.0)
+    p.add_argument("--target-vol", type=float, default=0.40)
+    p.add_argument("--cluster-threshold", type=float, default=0.5)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--out", default="runs")
+    p.set_defaults(func=cmd_analyze_agents)
 
     p = sub.add_parser("xs-tournament", help="evolve cross-sectional (token ranking) strategies")
     p.add_argument("--config")

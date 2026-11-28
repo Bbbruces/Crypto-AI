@@ -89,3 +89,21 @@ def test_research_universe_never_contains_holdout(tmp_path):
     assert uni["X"].index.max() < holdout
     uni2, _ = load_binance_universe(["XUSDT"], cache=tmp_path, end=pd.Timestamp("2030-01-01", tz="UTC"))
     assert uni2["X"].index.max() < holdout
+
+
+def test_marginal_objective_rewards_diversifiers_over_copies(tmp_path):
+    """A copy of the core adds nothing; an uncorrelated, positive sleeve improves the core."""
+    T._SIM, T._REGIMES, T._MIN_EXPOSURE = SimConfig(), None, 0.0
+    idx = pd.date_range("2020-01-01", periods=4000, freq="4h", tz="UTC")
+    rng = np.random.default_rng(9)
+    core_r = rng.normal(0.0003, 0.01, 4000)
+    div_r = rng.normal(0.0003, 0.01, 4000)          # independent, same quality
+    expo = pd.Series(0.5, index=idx)
+    core = {"A": (pd.Series(core_r, index=idx), expo)}
+    copy = T.blend(core, core, 0.2)
+    div = T.blend(core, {"A": (pd.Series(div_r, index=idx), expo)}, 0.2)
+    s_core = T.extended_score(core, None, None, 8, 0, 0.0)
+    s_copy = T.extended_score(copy, None, None, 8, 0, 0.0)
+    s_div = T.extended_score(div, None, None, 8, 0, 0.0)
+    assert s_copy["sharpe"] == pytest.approx(s_core["sharpe"])
+    assert s_div["sharpe"] > s_core["sharpe"] + 0.1

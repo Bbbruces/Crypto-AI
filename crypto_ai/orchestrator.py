@@ -124,8 +124,9 @@ class Orchestrator:
             signals[a] = book.row(a, ts)
             reg = book.regime(a, ts)
             regimes[a] = reg["regime"]
-            self.bus.publish(Message("signal", "signals", {
-                "asset": a, "signals": [s.to_dict() for s in book.agent_signals(a, ts)]}, ts))
+            if self.bus.journal_path is not None or self.bus._subs.get("signal"):
+                self.bus.publish(Message("signal", "signals", {
+                    "asset": a, "signals": [s.to_dict() for s in book.agent_signals(a, ts)]}, ts))
             self.bus.publish(Message("regime", "regime", {"asset": a, **reg}, ts))
 
         def advisor(target):

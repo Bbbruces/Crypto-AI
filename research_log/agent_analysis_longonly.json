@@ -1,0 +1,1299 @@
+{
+  "agents": 69,
+  "inactive": [
+    "weekend"
+  ],
+  "effective_independent_bets": 3.9,
+  "clusters": [
+    [
+      "abs_momentum",
+      "adx_dmi",
+      "ar_forecast",
+      "aroon",
+      "atr_expansion",
+      "bollinger_breakout",
+      "breakout",
+      "chandelier",
+      "cmf",
+      "coppock",
+      "dow_theory",
+      "ease_of_movement",
+      "elder_ray",
+      "ema_slope",
+      "force_index",
+      "gains_overhang",
+      "heikin_ashi",
+      "hull_ma",
+      "ichimoku",
+      "kalman_trend",
+      "kama",
+      "keltner_breakout",
+      "kst",
+      "linreg_slope",
+      "ma_ribbon",
+      "macd",
+      "momentum",
+      "momentum_crash",
+      "obv",
+      "parabolic_sar",
+      "pvt",
+      "sma_cross",
+      "supertrend",
+      "tema_cross",
+      "trend_ma",
+      "trix",
+      "turtle_55",
+      "volume_breakout",
+      "vortex"
+    ],
+    [
+      "cci_reversion",
+      "fisher",
+      "keltner_reversion",
+      "mean_reversion",
+      "mfi_reversion",
+      "pivots",
+      "rsi_reversion",
+      "st_reversal",
+      "stochastic",
+      "vwap_reversion",
+      "williams_r"
+    ],
+    [
+      "hour_of_day",
+      "lt_reversal",
+      "max_effect",
+      "vol_managed"
+    ],
+    [
+      "autocorr",
+      "hurst_switch"
+    ],
+    [
+      "nr7",
+      "vol_breakout"
+    ],
+    [
+      "ad_line"
+    ],
+    [
+      "candlestick"
+    ],
+    [
+      "connors_rsi2"
+    ],
+    [
+      "day_of_week"
+    ],
+    [
+      "entropy"
+    ],
+    [
+      "high_proximity"
+    ],
+    [
+      "ibs"
+    ],
+    [
+      "ou_reversion"
+    ],
+    [
+      "squeeze"
+    ],
+    [
+      "turn_of_month"
+    ],
+    [
+      "variance_ratio"
+    ]
+  ],
+  "cluster_of": {
+    "abs_momentum": 0,
+    "ad_line": 1,
+    "adx_dmi": 0,
+    "ar_forecast": 0,
+    "aroon": 0,
+    "atr_expansion": 0,
+    "autocorr": 2,
+    "bollinger_breakout": 0,
+    "breakout": 0,
+    "candlestick": 3,
+    "cci_reversion": 4,
+    "chandelier": 0,
+    "cmf": 0,
+    "connors_rsi2": 5,
+    "coppock": 0,
+    "day_of_week": 6,
+    "dow_theory": 0,
+    "ease_of_movement": 0,
+    "elder_ray": 0,
+    "ema_slope": 0,
+    "entropy": 7,
+    "fisher": 4,
+    "force_index": 0,
+    "gains_overhang": 0,
+    "heikin_ashi": 0,
+    "high_proximity": 8,
+    "hour_of_day": 9,
+    "hull_ma": 0,
+    "hurst_switch": 2,
+    "ibs": 10,
+    "ichimoku": 0,
+    "kalman_trend": 0,
+    "kama": 0,
+    "keltner_breakout": 0,
+    "keltner_reversion": 4,
+    "kst": 0,
+    "linreg_slope": 0,
+    "lt_reversal": 9,
+    "ma_ribbon": 0,
+    "macd": 0,
+    "max_effect": 9,
+    "mean_reversion": 4,
+    "mfi_reversion": 4,
+    "momentum": 0,
+    "momentum_crash": 0,
+    "nr7": 11,
+    "obv": 0,
+    "ou_reversion": 12,
+    "parabolic_sar": 0,
+    "pivots": 4,
+    "pvt": 0,
+    "rsi_reversion": 4,
+    "sma_cross": 0,
+    "squeeze": 13,
+    "st_reversal": 4,
+    "stochastic": 4,
+    "supertrend": 0,
+    "tema_cross": 0,
+    "trend_ma": 0,
+    "trix": 0,
+    "turn_of_month": 14,
+    "turtle_55": 0,
+    "variance_ratio": 15,
+    "vol_breakout": 11,
+    "vol_managed": 9,
+    "volume_breakout": 0,
+    "vortex": 0,
+    "vwap_reversion": 4,
+    "williams_r": 4
+  },
+  "overlapping_pairs": [
+    [
+      "mean_reversion",
+      "vwap_reversion",
+      0.9548898172753363
+    ],
+    [
+      "cci_reversion",
+      "keltner_reversion",
+      0.9479238055322132
+    ],
+    [
+      "turtle_55",
+      "volume_breakout",
+      0.942411500931895
+    ],
+    [
+      "keltner_reversion",
+      "mean_reversion",
+      0.9421457107456166
+    ],
+    [
+      "ease_of_movement",
+      "vortex",
+      0.9317863643799601
+    ],
+    [
+      "dow_theory",
+      "linreg_slope",
+      0.9248572811700054
+    ],
+    [
+      "keltner_reversion",
+      "vwap_reversion",
+      0.9236142794208702
+    ],
+    [
+      "breakout",
+      "trend_ma",
+      0.9224382329106797
+    ],
+    [
+      "linreg_slope",
+      "ma_ribbon",
+      0.9162103844248373
+    ],
+    [
+      "ema_slope",
+      "trend_ma",
+      0.9159843328346389
+    ],
+    [
+      "ma_ribbon",
+      "momentum",
+      0.9155933904148845
+    ],
+    [
+      "cci_reversion",
+      "fisher",
+      0.9150214311736744
+    ],
+    [
+      "cci_reversion",
+      "st_reversal",
+      0.9068001944351275
+    ],
+    [
+      "kalman_trend",
+      "linreg_slope",
+      0.9055219509322245
+    ],
+    [
+      "breakout",
+      "ema_slope",
+      0.905490457362671
+    ],
+    [
+      "momentum",
+      "trend_ma",
+      0.9027918529815459
+    ],
+    [
+      "ema_slope",
+      "ma_ribbon",
+      0.9027703916346366
+    ],
+    [
+      "keltner_reversion",
+      "st_reversal",
+      0.898373523175864
+    ],
+    [
+      "fisher",
+      "st_reversal",
+      0.8978656520481912
+    ],
+    [
+      "ema_slope",
+      "sma_cross",
+      0.8977426156530013
+    ],
+    [
+      "ma_ribbon",
+      "turtle_55",
+      0.8960234975390129
+    ],
+    [
+      "momentum",
+      "volume_breakout",
+      0.8959642378262112
+    ],
+    [
+      "ma_ribbon",
+      "volume_breakout",
+      0.8953648470655599
+    ],
+    [
+      "cci_reversion",
+      "mean_reversion",
+      0.8947287032928302
+    ],
+    [
+      "kalman_trend",
+      "momentum",
+      0.8923274830927325
+    ],
+    [
+      "fisher",
+      "keltner_reversion",
+      0.8921509536037144
+    ],
+    [
+      "kalman_trend",
+      "ma_ribbon",
+      0.8906415249464447
+    ],
+    [
+      "momentum_crash",
+      "sma_cross",
+      0.8905301233941745
+    ],
+    [
+      "sma_cross",
+      "trend_ma",
+      0.8902676600500169
+    ],
+    [
+      "linreg_slope",
+      "turtle_55",
+      0.889744093887229
+    ],
+    [
+      "bollinger_breakout",
+      "vortex",
+      0.8889358499278075
+    ],
+    [
+      "pvt",
+      "supertrend",
+      0.8875158456547321
+    ],
+    [
+      "kalman_trend",
+      "turtle_55",
+      0.8844014022232347
+    ],
+    [
+      "breakout",
+      "momentum",
+      0.883665116931592
+    ],
+    [
+      "bollinger_breakout",
+      "ease_of_movement",
+      0.8834712130737002
+    ],
+    [
+      "aroon",
+      "ichimoku",
+      0.8819895328392545
+    ],
+    [
+      "ichimoku",
+      "ma_ribbon",
+      0.8800481087382062
+    ],
+    [
+      "momentum",
+      "turtle_55",
+      0.8799341974420686
+    ],
+    [
+      "hull_ma",
+      "tema_cross",
+      0.8789110528068181
+    ],
+    [
+      "dow_theory",
+      "ma_ribbon",
+      0.8782352707981369
+    ],
+    [
+      "ema_slope",
+      "obv",
+      0.8780023955552345
+    ],
+    [
+      "ma_ribbon",
+      "obv",
+      0.8772461732863829
+    ],
+    [
+      "momentum_crash",
+      "trend_ma",
+      0.8767561248587682
+    ],
+    [
+      "ichimoku",
+      "supertrend",
+      0.8765487824498785
+    ],
+    [
+      "breakout",
+      "ma_ribbon",
+      0.875246415361286
+    ],
+    [
+      "bollinger_breakout",
+      "keltner_breakout",
+      0.8746247346892667
+    ],
+    [
+      "chandelier",
+      "supertrend",
+      0.8733203885864638
+    ],
+    [
+      "breakout",
+      "sma_cross",
+      0.8727932082388951
+    ],
+    [
+      "linreg_slope",
+      "volume_breakout",
+      0.8722711193807501
+    ],
+    [
+      "linreg_slope",
+      "momentum",
+      0.8708817399255302
+    ],
+    [
+      "kalman_trend",
+      "volume_breakout",
+      0.8700189866551107
+    ],
+    [
+      "dow_theory",
+      "turtle_55",
+      0.8690671983068868
+    ],
+    [
+      "aroon",
+      "supertrend",
+      0.8681351611229797
+    ],
+    [
+      "ichimoku",
+      "kalman_trend",
+      0.8679340518605998
+    ],
+    [
+      "aroon",
+      "chandelier",
+      0.8676118832144576
+    ],
+    [
+      "hull_ma",
+      "trix",
+      0.8662243136375838
+    ],
+    [
+      "ema_slope",
+      "linreg_slope",
+      0.8635543621875341
+    ],
+    [
+      "cci_reversion",
+      "vwap_reversion",
+      0.8634130364842392
+    ],
+    [
+      "linreg_slope",
+      "obv",
+      0.8628434511129913
+    ],
+    [
+      "ema_slope",
+      "momentum",
+      0.862712971283241
+    ],
+    [
+      "kama",
+      "vortex",
+      0.8620471466253203
+    ],
+    [
+      "chandelier",
+      "ichimoku",
+      0.8616663792573286
+    ],
+    [
+      "dow_theory",
+      "kalman_trend",
+      0.8600455483632999
+    ],
+    [
+      "ichimoku",
+      "turtle_55",
+      0.859895420232441
+    ],
+    [
+      "ma_ribbon",
+      "trend_ma",
+      0.8586245233210955
+    ],
+    [
+      "breakout",
+      "volume_breakout",
+      0.8583371156811561
+    ],
+    [
+      "hull_ma",
+      "vortex",
+      0.8580137497007176
+    ],
+    [
+      "hull_ma",
+      "pvt",
+      0.8564700558022498
+    ],
+    [
+      "ma_ribbon",
+      "supertrend",
+      0.8564477509807401
+    ],
+    [
+      "ease_of_movement",
+      "hull_ma",
+      0.8552500545703583
+    ],
+    [
+      "ichimoku",
+      "momentum",
+      0.8515764561784512
+    ],
+    [
+      "ichimoku",
+      "pvt",
+      0.8511042376609895
+    ],
+    [
+      "ichimoku",
+      "keltner_breakout",
+      0.8503933859495648
+    ],
+    [
+      "bollinger_breakout",
+      "kama",
+      0.8496129555545989
+    ],
+    [
+      "dow_theory",
+      "volume_breakout",
+      0.8492610437646491
+    ],
+    [
+      "force_index",
+      "pvt",
+      0.8489477708661459
+    ],
+    [
+      "gains_overhang",
+      "trend_ma",
+      0.8483298687147495
+    ],
+    [
+      "breakout",
+      "obv",
+      0.8478431893634106
+    ],
+    [
+      "momentum",
+      "obv",
+      0.8474837748607007
+    ],
+    [
+      "tema_cross",
+      "trix",
+      0.8468699267514351
+    ],
+    [
+      "adx_dmi",
+      "keltner_breakout",
+      0.8462035051801358
+    ],
+    [
+      "bollinger_breakout",
+      "chandelier",
+      0.8444763216947261
+    ],
+    [
+      "aroon",
+      "bollinger_breakout",
+      0.8439053680005916
+    ],
+    [
+      "momentum",
+      "momentum_crash",
+      0.8438074278588803
+    ],
+    [
+      "gains_overhang",
+      "momentum_crash",
+      0.8434729832157263
+    ],
+    [
+      "ease_of_movement",
+      "kama",
+      0.8426541363119633
+    ],
+    [
+      "hull_ma",
+      "supertrend",
+      0.8415843478937122
+    ],
+    [
+      "ease_of_movement",
+      "force_index",
+      0.8410528968761339
+    ],
+    [
+      "breakout",
+      "turtle_55",
+      0.8409881936871526
+    ],
+    [
+      "ichimoku",
+      "volume_breakout",
+      0.8409728708894824
+    ],
+    [
+      "trend_ma",
+      "volume_breakout",
+      0.8401972479992225
+    ],
+    [
+      "dow_theory",
+      "ema_slope",
+      0.8399512534193441
+    ],
+    [
+      "aroon",
+      "hull_ma",
+      0.8397597136004384
+    ],
+    [
+      "ema_slope",
+      "momentum_crash",
+      0.8394468144059
+    ],
+    [
+      "ema_slope",
+      "volume_breakout",
+      0.8394324893409557
+    ],
+    [
+      "breakout",
+      "momentum_crash",
+      0.8388670505455086
+    ],
+    [
+      "bollinger_breakout",
+      "ichimoku",
+      0.838630629318396
+    ],
+    [
+      "macd",
+      "trix",
+      0.8385165953797016
+    ],
+    [
+      "dow_theory",
+      "momentum",
+      0.838155356627648
+    ],
+    [
+      "obv",
+      "trend_ma",
+      0.8376708853124911
+    ],
+    [
+      "chandelier",
+      "pvt",
+      0.8374096063852974
+    ],
+    [
+      "force_index",
+      "vortex",
+      0.837372788531092
+    ],
+    [
+      "bollinger_breakout",
+      "hull_ma",
+      0.8357382518448445
+    ],
+    [
+      "aroon",
+      "kalman_trend",
+      0.8352374282962594
+    ],
+    [
+      "fisher",
+      "mean_reversion",
+      0.8342160675998055
+    ],
+    [
+      "obv",
+      "turtle_55",
+      0.8325382744409698
+    ],
+    [
+      "linreg_slope",
+      "trend_ma",
+      0.8316937569403658
+    ],
+    [
+      "force_index",
+      "kama",
+      0.8315513720510054
+    ],
+    [
+      "obv",
+      "volume_breakout",
+      0.8312321906614226
+    ],
+    [
+      "gains_overhang",
+      "sma_cross",
+      0.8305336958216973
+    ],
+    [
+      "hull_ma",
+      "ichimoku",
+      0.8303512844650209
+    ],
+    [
+      "breakout",
+      "linreg_slope",
+      0.8300337220814819
+    ],
+    [
+      "ease_of_movement",
+      "ichimoku",
+      0.829749806615236
+    ],
+    [
+      "bollinger_breakout",
+      "force_index",
+      0.8288401467623243
+    ],
+    [
+      "atr_expansion",
+      "momentum",
+      0.8282661421672961
+    ],
+    [
+      "mean_reversion",
+      "st_reversal",
+      0.8274072897968885
+    ],
+    [
+      "pvt",
+      "vortex",
+      0.8270656548684089
+    ],
+    [
+      "ease_of_movement",
+      "keltner_breakout",
+      0.8253060443006257
+    ],
+    [
+      "kalman_trend",
+      "supertrend",
+      0.8248217627498999
+    ],
+    [
+      "ema_slope",
+      "turtle_55",
+      0.8246474086949409
+    ],
+    [
+      "aroon",
+      "pvt",
+      0.8243838714323516
+    ],
+    [
+      "ichimoku",
+      "linreg_slope",
+      0.8240885669572954
+    ],
+    [
+      "atr_expansion",
+      "kalman_trend",
+      0.8236143120477661
+    ],
+    [
+      "ema_slope",
+      "kst",
+      0.8235603817486534
+    ],
+    [
+      "linreg_slope",
+      "supertrend",
+      0.822827404959738
+    ],
+    [
+      "bollinger_breakout",
+      "supertrend",
+      0.822617095149845
+    ],
+    [
+      "bollinger_breakout",
+      "pvt",
+      0.8223916571197853
+    ],
+    [
+      "heikin_ashi",
+      "parabolic_sar",
+      0.8222062788393676
+    ],
+    [
+      "aroon",
+      "vortex",
+      0.8221615123170222
+    ],
+    [
+      "kalman_trend",
+      "obv",
+      0.8217431514942884
+    ],
+    [
+      "dow_theory",
+      "trend_ma",
+      0.8216900402935053
+    ],
+    [
+      "aroon",
+      "ma_ribbon",
+      0.8214479479370823
+    ],
+    [
+      "supertrend",
+      "turtle_55",
+      0.8213203472582249
+    ],
+    [
+      "ease_of_movement",
+      "pvt",
+      0.8211122220344923
+    ],
+    [
+      "breakout",
+      "dow_theory",
+      0.82086181062784
+    ],
+    [
+      "kama",
+      "macd",
+      0.820366217943484
+    ],
+    [
+      "supertrend",
+      "vortex",
+      0.8202401458351833
+    ],
+    [
+      "aroon",
+      "ease_of_movement",
+      0.8199169198173787
+    ],
+    [
+      "chandelier",
+      "keltner_breakout",
+      0.8197638077142685
+    ],
+    [
+      "momentum",
+      "sma_cross",
+      0.8197091540038762
+    ],
+    [
+      "dow_theory",
+      "obv",
+      0.8194684033987035
+    ],
+    [
+      "atr_expansion",
+      "volume_breakout",
+      0.8192849168369238
+    ],
+    [
+      "ichimoku",
+      "vortex",
+      0.8192149317068307
+    ],
+    [
+      "pivots",
+      "williams_r",
+      0.8191708923653436
+    ],
+    [
+      "macd",
+      "vortex",
+      0.818898980401815
+    ],
+    [
+      "macd",
+      "parabolic_sar",
+      0.8188139452591477
+    ],
+    [
+      "ease_of_movement",
+      "supertrend",
+      0.818389288001461
+    ],
+    [
+      "trend_ma",
+      "turtle_55",
+      0.8182532079264194
+    ],
+    [
+      "keltner_breakout",
+      "vortex",
+      0.8180812419828288
+    ],
+    [
+      "chandelier",
+      "vortex",
+      0.8180621501752814
+    ],
+    [
+      "aroon",
+      "keltner_breakout",
+      0.8180152364912217
+    ],
+    [
+      "adx_dmi",
+      "ichimoku",
+      0.8169459977884201
+    ],
+    [
+      "coppock",
+      "supertrend",
+      0.8168414355953686
+    ],
+    [
+      "chandelier",
+      "hull_ma",
+      0.8164899345401596
+    ],
+    [
+      "kalman_trend",
+      "keltner_breakout",
+      0.8137399141323293
+    ],
+    [
+      "ma_ribbon",
+      "pvt",
+      0.811426218611107
+    ],
+    [
+      "breakout",
+      "kalman_trend",
+      0.8113966497532589
+    ],
+    [
+      "aroon",
+      "turtle_55",
+      0.8105770732978629
+    ],
+    [
+      "ma_ribbon",
+      "sma_cross",
+      0.8103064726490117
+    ],
+    [
+      "pivots",
+      "st_reversal",
+      0.8102317317658319
+    ],
+    [
+      "coppock",
+      "pvt",
+      0.8099105829524816
+    ],
+    [
+      "trix",
+      "vortex",
+      0.8095208431546138
+    ],
+    [
+      "kama",
+      "keltner_breakout",
+      0.8089197632285092
+    ],
+    [
+      "tema_cross",
+      "vortex",
+      0.8088999181346435
+    ],
+    [
+      "supertrend",
+      "volume_breakout",
+      0.8072180181825407
+    ],
+    [
+      "ease_of_movement",
+      "macd",
+      0.8065858223441728
+    ],
+    [
+      "kalman_trend",
+      "trend_ma",
+      0.8063649761343016
+    ],
+    [
+      "atr_expansion",
+      "turtle_55",
+      0.8062247537812616
+    ],
+    [
+      "cmf",
+      "hull_ma",
+      0.8057578281182709
+    ],
+    [
+      "breakout",
+      "gains_overhang",
+      0.8034093228130491
+    ],
+    [
+      "aroon",
+      "momentum",
+      0.8029700422298491
+    ],
+    [
+      "elder_ray",
+      "pvt",
+      0.8028895966221778
+    ],
+    [
+      "st_reversal",
+      "vwap_reversion",
+      0.8025336899535734
+    ],
+    [
+      "ease_of_movement",
+      "tema_cross",
+      0.8011585404763267
+    ],
+    [
+      "chandelier",
+      "ease_of_movement",
+      0.800954028760787
+    ],
+    [
+      "aroon",
+      "linreg_slope",
+      0.8003973032074719
+    ],
+    [
+      "keltner_breakout",
+      "supertrend",
+      0.8003705187325227
+    ],
+    [
+      "adx_dmi",
+      "bollinger_breakout",
+      0.800297912960072
+    ],
+    [
+      "ema_slope",
+      "kalman_trend",
+      0.8002952726896294
+    ],
+    [
+      "obv",
+      "sma_cross",
+      0.8001328010746582
+    ]
+  ],
+  "equal_weight_sharpe": 0.7094653827272376,
+  "hrp_sharpe": -0.5402795536854387,
+  "hrp_weights": {
+    "abs_momentum": 0.0003030326542211474,
+    "ad_line": 0.05298504509265482,
+    "adx_dmi": 1.5366550325818273e-05,
+    "ar_forecast": 0.001163315794512785,
+    "aroon": 3.0292625352526645e-06,
+    "atr_expansion": 0.00016302042132065804,
+    "autocorr": 0.03688471775708178,
+    "bollinger_breakout": 1.939898952523549e-06,
+    "breakout": 4.133533354245776e-06,
+    "candlestick": 0.007727046496500901,
+    "cci_reversion": 2.9147934816664697e-05,
+    "chandelier": 3.358056408992863e-06,
+    "cmf": 7.686025045931685e-05,
+    "connors_rsi2": 0.31767305006087815,
+    "coppock": 0.00010457741457434284,
+    "day_of_week": 0.02044202184361603,
+    "dow_theory": 1.0958853860250511e-05,
+    "ease_of_movement": 1.3629770168491261e-06,
+    "elder_ray": 0.0001783307123598618,
+    "ema_slope": 6.986308362786008e-06,
+    "entropy": 0.005695673438146703,
+    "fisher": 5.3358284722602876e-05,
+    "force_index": 9.44646979848428e-06,
+    "gains_overhang": 5.399981756735651e-05,
+    "heikin_ashi": 3.991065346439545e-05,
+    "high_proximity": 0.028580196920818986,
+    "hour_of_day": 0.0061341827608017395,
+    "hull_ma": 7.533396200379458e-06,
+    "hurst_switch": 0.04823122763509629,
+    "ibs": 0.1068558760930179,
+    "ichimoku": 1.7511161258005683e-06,
+    "kalman_trend": 2.559401654854496e-05,
+    "kama": 7.390443591740103e-06,
+    "keltner_breakout": 1.609366523519183e-05,
+    "keltner_reversion": 2.5552256842473734e-05,
+    "kst": 0.00017067718875129846,
+    "linreg_slope": 1.2609286053560002e-05,
+    "lt_reversal": 0.004574282312939464,
+    "ma_ribbon": 2.6109698741333423e-06,
+    "macd": 6.710995951347473e-05,
+    "max_effect": 0.005520840734333105,
+    "mean_reversion": 2.3261110790206825e-05,
+    "mfi_reversion": 0.00621400739576511,
+    "momentum": 5.481955153465927e-06,
+    "momentum_crash": 1.1395663429282178e-05,
+    "nr7": 0.020874186980341148,
+    "obv": 3.1515213995194976e-05,
+    "ou_reversion": 0.009316138163056363,
+    "parabolic_sar": 4.202682131066423e-05,
+    "pivots": 0.00012467742702348424,
+    "pvt": 2.3188359555012383e-06,
+    "rsi_reversion": 0.0013221002557636105,
+    "sma_cross": 6.071887892777855e-06,
+    "squeeze": 0.08371922830614949,
+    "st_reversal": 4.952029663232012e-05,
+    "stochastic": 0.0015884978678278395,
+    "supertrend": 2.3661944084669586e-06,
+    "tema_cross": 7.834382305608474e-06,
+    "trend_ma": 7.933024442987405e-06,
+    "trix": 1.4584397734866331e-05,
+    "turn_of_month": 0.16289987416572166,
+    "turtle_55": 2.739495472166806e-06,
+    "variance_ratio": 0.05778121671808536,
+    "vol_breakout": 0.01126156159981049,
+    "vol_managed": 0.0006748126655696718,
+    "volume_breakout": 2.682578576273008e-06,
+    "vortex": 1.4405446821108816e-06,
+    "vwap_reversion": 2.563342958763585e-05,
+    "williams_r": 0.00012367332925961743
+  },
+  "standalone_sharpe": {
+    "abs_momentum": 0.9400446479903934,
+    "ad_line": 0.08508417446562556,
+    "adx_dmi": 0.8926263315482814,
+    "ar_forecast": -1.4471007039565265,
+    "aroon": 0.8655418799426218,
+    "atr_expansion": 1.2200670236573503,
+    "autocorr": -1.4051515453805323,
+    "bollinger_breakout": 1.5130725752514893,
+    "breakout": 1.7588395732611197,
+    "candlestick": -0.651545134651815,
+    "cci_reversion": -1.5866684570225988,
+    "chandelier": 0.9254941207563887,
+    "cmf": 1.0429972548680158,
+    "connors_rsi2": -0.5817200832353745,
+    "coppock": 0.8345523606838517,
+    "day_of_week": -0.26785618457849486,
+    "dow_theory": 1.1389178609800956,
+    "ease_of_movement": 0.8690150454909461,
+    "elder_ray": -0.11745497653809416,
+    "ema_slope": 1.3289426574052445,
+    "entropy": 0.6567807158631676,
+    "fisher": -1.0383657870030891,
+    "force_index": 1.2131478386727093,
+    "gains_overhang": 1.4950961392577953,
+    "heikin_ashi": 0.49483148828380086,
+    "high_proximity": 1.3787862202315162,
+    "hour_of_day": -3.027857868725675,
+    "hull_ma": 1.2185904207198155,
+    "hurst_switch": -0.7136627934525169,
+    "ibs": -1.9669909413546296,
+    "ichimoku": 1.3902048276794454,
+    "kalman_trend": 1.3265755754100537,
+    "kama": 1.0207238007222728,
+    "keltner_breakout": 1.8584653307239465,
+    "keltner_reversion": -1.3410920360974334,
+    "kst": 1.0170612257706302,
+    "linreg_slope": 1.2186774774527407,
+    "lt_reversal": -0.5224817650828993,
+    "ma_ribbon": 1.5797445476109062,
+    "macd": 0.7210535690064597,
+    "max_effect": -0.5071321915407964,
+    "mean_reversion": -1.0967922191480997,
+    "mfi_reversion": -0.3409068257530626,
+    "momentum": 1.7962616269415599,
+    "momentum_crash": 1.5273574081060939,
+    "nr7": -0.5413494305492698,
+    "obv": 1.682639937352101,
+    "ou_reversion": -1.0477495438690245,
+    "parabolic_sar": 0.5655705994501569,
+    "pivots": -1.4307411131384047,
+    "pvt": 1.45696159287173,
+    "rsi_reversion": -0.9352850629176774,
+    "sma_cross": 1.5892837253107355,
+    "squeeze": 0.9613813810468622,
+    "st_reversal": -1.0094616281878184,
+    "stochastic": -0.4667323167465991,
+    "supertrend": 1.431852862942205,
+    "tema_cross": 1.3278251688334806,
+    "trend_ma": 1.6151449851698139,
+    "trix": 0.802007203312546,
+    "turn_of_month": 1.1036173471322677,
+    "turtle_55": 1.4162619464383983,
+    "variance_ratio": -0.6836984244567634,
+    "vol_breakout": -0.8149897116132564,
+    "vol_managed": 0.6398148637709078,
+    "volume_breakout": 1.5948860100776674,
+    "vortex": 0.8068510123467846,
+    "vwap_reversion": -1.0805834778995356,
+    "williams_r": -1.4922345098120375
+  },
+  "marginal_contribution": {
+    "breakout": 0.032257179604004205,
+    "obv": 0.031660187556853625,
+    "sma_cross": 0.030622685804919003,
+    "keltner_breakout": 0.027370280249674805,
+    "volume_breakout": 0.02616740558181241,
+    "ma_ribbon": 0.026146036519751226,
+    "pvt": 0.025622828025532396,
+    "supertrend": 0.02428237798766464,
+    "tema_cross": 0.022419501219522076,
+    "momentum": 0.022294778980735064,
+    "bollinger_breakout": 0.02187101345109399,
+    "momentum_crash": 0.02140498422526327,
+    "turtle_55": 0.021288955289532008,
+    "ema_slope": 0.02100439472985749,
+    "trend_ma": 0.02047598762361058,
+    "ichimoku": 0.020447792839393353,
+    "hull_ma": 0.01862032291827631,
+    "gains_overhang": 0.0184409186554938,
+    "linreg_slope": 0.015588344371044394,
+    "atr_expansion": 0.015170595781568985,
+    "dow_theory": 0.015158242926702203,
+    "force_index": 0.013534816541289407,
+    "kst": 0.013158382676714764,
+    "turn_of_month": 0.012707212136939927,
+    "abs_momentum": 0.012509100682077334,
+    "kalman_trend": 0.011940562844223845,
+    "high_proximity": 0.009565557694631965,
+    "chandelier": 0.009087211665777306,
+    "squeeze": 0.008582703958742721,
+    "cmf": 0.008185976026761743,
+    "trix": 0.007769900216138326,
+    "kama": 0.0077599330645642395,
+    "adx_dmi": 0.007692324810430695,
+    "coppock": 0.007669041585075531,
+    "ease_of_movement": 0.0057731490465372515,
+    "aroon": 0.005310923612334761,
+    "vortex": 0.004588923102595621,
+    "macd": 0.0039920263388050214,
+    "entropy": 0.003453049155335397,
+    "parabolic_sar": 0.0005076500996237243,
+    "vol_managed": 0.00023352198825787873,
+    "heikin_ashi": -0.0012996813544698949,
+    "ad_line": -0.0041384289884655034,
+    "mfi_reversion": -0.005772772887004618,
+    "day_of_week": -0.008524815361880878,
+    "connors_rsi2": -0.009538910421450386,
+    "max_effect": -0.011398269799618665,
+    "stochastic": -0.012065060092346314,
+    "elder_ray": -0.012409934313542759,
+    "hurst_switch": -0.012425579586168745,
+    "rsi_reversion": -0.012867613815890966,
+    "variance_ratio": -0.013667224449442017,
+    "nr7": -0.015726744893867606,
+    "ou_reversion": -0.019328748672148843,
+    "lt_reversal": -0.01956856747721958,
+    "candlestick": -0.02159971715166087,
+    "autocorr": -0.02507651471301675,
+    "ar_forecast": -0.029132529488791747,
+    "fisher": -0.029511342666615148,
+    "vwap_reversion": -0.029970750049479356,
+    "vol_breakout": -0.029983831784133552,
+    "st_reversal": -0.030384504277492175,
+    "mean_reversion": -0.03227985248263132,
+    "pivots": -0.03384711324674716,
+    "williams_r": -0.03506414965974147,
+    "keltner_reversion": -0.036367718641059366,
+    "ibs": -0.037581332856148175,
+    "cci_reversion": -0.039482692813917364,
+    "hour_of_day": -0.05105355421808622
+  },
+  "mean_pairwise_corr": 0.42755239168091297
+}
