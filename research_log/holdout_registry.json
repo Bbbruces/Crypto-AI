@@ -1,0 +1,130 @@
+[
+  {
+    "name": "alle 70 gelijk (spot)",
+    "spec": {
+      "description": "Alle 70 literatuur-agenten (standaardparameters), gelijk gewogen, long-only spot op BTC/ETH/SOL 4h (Binance Public Data), exacte live-configuratie inclusief stops.",
+      "strategies": [
+        "abs_momentum",
+        "ad_line",
+        "adx_dmi",
+        "ar_forecast",
+        "aroon",
+        "atr_expansion",
+        "autocorr",
+        "bollinger_breakout",
+        "breakout",
+        "candlestick",
+        "cci_reversion",
+        "chandelier",
+        "cmf",
+        "connors_rsi2",
+        "coppock",
+        "day_of_week",
+        "dow_theory",
+        "ease_of_movement",
+        "elder_ray",
+        "ema_slope",
+        "entropy",
+        "fisher",
+        "force_index",
+        "gains_overhang",
+        "heikin_ashi",
+        "high_proximity",
+        "hour_of_day",
+        "hull_ma",
+        "hurst_switch",
+        "ibs",
+        "ichimoku",
+        "kalman_trend",
+        "kama",
+        "keltner_breakout",
+        "keltner_reversion",
+        "kst",
+        "linreg_slope",
+        "lt_reversal",
+        "ma_ribbon",
+        "macd",
+        "max_effect",
+        "mean_reversion",
+        "mfi_reversion",
+        "momentum",
+        "momentum_crash",
+        "nr7",
+        "obv",
+        "ou_reversion",
+        "parabolic_sar",
+        "pivots",
+        "pvt",
+        "rsi_reversion",
+        "sma_cross",
+        "squeeze",
+        "st_reversal",
+        "stochastic",
+        "supertrend",
+        "tema_cross",
+        "trend_ma",
+        "trix",
+        "turn_of_month",
+        "turtle_55",
+        "variance_ratio",
+        "vol_breakout",
+        "vol_managed",
+        "volume_breakout",
+        "vortex",
+        "vwap_reversion",
+        "weekend",
+        "williams_r"
+      ],
+      "symbols": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ],
+      "timeframe": "4h",
+      "initial_cash": 10000.0,
+      "config": {
+        "portfolio": {
+          "weighting": "equal"
+        },
+        "risk": {
+          "target_annual_vol": 0.4,
+          "max_leverage": 1.0,
+          "allow_short": false,
+          "max_drawdown": 0.15,
+          "cooldown_bars": 48,
+          "halt_drawdown": 0.25,
+          "rebalance_threshold": 0.15,
+          "gross_drift_tolerance": 0.02,
+          "high_vol_haircut": 0.5
+        },
+        "execution": {
+          "fee_bps": 10.0,
+          "slippage_bps": 5.0
+        },
+        "perps": {
+          "enabled": false
+        }
+      },
+      "procedure": "Opwarmen zonder orders op alle data v\u00f3\u00f3r 2024-07-01; handelen van 2024-07-01 tot de laatste 4h-bar v\u00f3\u00f3r 2025-11-28; startkapitaal $10.000; dezelfde core engine als live.",
+      "criteria": {
+        "min_return": 0.0,
+        "min_sharpe": 0.5,
+        "max_drawdown": 0.25,
+        "calmar_vs_buy_and_hold": "Calmar >= Calmar van gelijk gewogen buy & hold BTC/ETH/SOL over dezelfde periode"
+      },
+      "pass_rule": "GESLAAGD als alle vier gelden: netto rendement > 0; Sharpe > 0,5; max drawdown < 25%; Calmar >= buy & hold.",
+      "reported_not_judged": [
+        "p-waarde van het gemiddelde rendement",
+        "Sharpe vs buy & hold",
+        "diagnose zonder stops",
+        "aantal cumulatieve pogingen"
+      ],
+      "why_this_candidate": "Beste Sharpe (2,43) en laagste drawdown (8,3%) op validation, zonder op data gekozen parameters; zie research_log/phase3_portfolio.md."
+    },
+    "spec_sha256": "f77b10a5a6b2e8e43ec0da65d9e1ba00d55757b4c1a4d31dd72e5dc94b7757fb",
+    "registered_at": "2026-11-28T13:22:38+00:00",
+    "code_commit_at_registration": "15133d99c8f0648803a11e93969b663e87771864",
+    "evaluated_at": null,
+    "result": null
+  }
+]
