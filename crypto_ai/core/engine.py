@@ -66,6 +66,30 @@ class Engine:
         # marked at its last price instead of being dropped from equity (which showed up as a
         # phantom loss and tripped the hard stop). Past information only; no trading in it.
         self.last_marks: dict[str, float] = {}
+        self.intrabar_stops = r.intrabar_stops
+        self.forced_exit_slip = r.forced_exit_slippage_bps / 1e4
+
+    def _intrabar_stops(self, path, timestamp) -> list[dict[str, Any]]:
+        """Walk the sub-bars of the bar that just closed (in time order). On each sub-bar every held
+        asset is marked at its ADVERSE extreme (low for longs, high for shorts) at the same time,
+        which is conservative. If a drawdown stop fires, everything is closed at those prices
+        worsened by the forced-exit slippage. Runs after the venue's own liquidation check, so
+        a liquidation within the bar always takes precedence (also conservative)."""
+        for j, sub in enumerate(path):
+            held = {a: self.venue.position(a) for a in sub if self.venue.position(a) != 0}
+            if not held:
+                return []
+            adverse = {a: (sub[a][0] if u > 0 else sub[a][1]) for a, u in held.items()}
+            marks = {**self.last_marks, **adverse}
+            eq = self.venue.equity(marks)
+            why = self.risk.intrabar_check(eq)
+            if why:
+                for a, u in held.items():
+                    px = adverse[a] * (1 - self.forced_exit_slip if u > 0 else 1 + self.forced_exit_slip)
+                    self.venue.rebalance(a, 0.0, px)
+                return [{"type": "intrabar_stop", "reason": why, "sub_bar": j, "equity_mark": eq,
+                         "equity_after": self.venue.equity(marks), "timestamp": str(timestamp)}]
+        return []
 
     def _marks(self, prices: dict[str, float]) -> dict[str, float]:
         self.last_marks.update(prices)
@@ -77,9 +101,13 @@ class Engine:
              affinities: dict[str, dict[str, float]],
              advisor: Callable[[TargetPortfolio], float | None] | None = None,
              trade: bool = True, lows: dict[str, float] | None = None,
-             highs: dict[str, float] | None = None) -> StepResult:
+             highs: dict[str, float] | None = None,
+             path: list[dict[str, tuple[float, float]]] | None = None) -> StepResult:
         # 0. venue housekeeping for the bar that just closed (perps: liquidation check, funding)
         events = self.venue.accrue(prices, lows, highs, timestamp=timestamp) if hasattr(self.venue, "accrue") else []
+        # 0b. opt-in intrabar stops on sub-bars (path = [{asset: (low, high)}, ...] in time order)
+        if self.intrabar_stops and path:
+            events += self._intrabar_stops(path, timestamp)
         # 1. observe the bar that just closed
         for a, r in bar_returns.items():
             self.risk.observe(a, r)

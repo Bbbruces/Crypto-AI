@@ -52,6 +52,8 @@ class RiskConfig:
     gross_drift_tolerance: float = 0.02  # rebalance when drift pushes gross exposure this far over the cap
     band_mode: str = "absolute"        # absolute | relative | dynamic (see core/execution.py)
     band_k: float = 2.0                # scale of the dynamic band
+    intrabar_stops: bool = False       # check the drawdown stops on sub-bars (e.g. 15m) inside each bar
+    forced_exit_slippage_bps: float = 50.0  # extra slippage on intrabar stop exits (forced, fast market)
 
 
 @dataclass

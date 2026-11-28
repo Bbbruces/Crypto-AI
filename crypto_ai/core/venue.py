@@ -125,7 +125,9 @@ class SimPerpVenue:
 
     def __init__(self, collateral: float = 10_000.0, fee_bps: float = 5.0, slippage_bps: float = 5.0,
                  funding_rate_annual: float = 0.10, bars_per_year: int = 2190, funding_mode: str = "pessimistic",
-                 maintenance_margin: float = 0.05, liquidation_fee: float = 0.01, funding_schedule=None):
+                 maintenance_margin: float = 0.05, liquidation_fee: float = 0.01, funding_schedule=None,
+                 liquidation_slippage_bps: float = 0.0):
+        self.liq_slip = liquidation_slippage_bps / 1e4  # forced close fills worse than the liquidation price
         self.funding_schedule = funding_schedule  # historical funding (signed); falls back to the constant
         self._last_ts = None
         self.cash = collateral          # collateral minus cost basis of open positions (can be < 0)
@@ -184,7 +186,8 @@ class SimPerpVenue:
                 gx = eq_adv - self.mm * gross_adv
                 w = g0 / (g0 - gx) if g0 > gx else 0.0
                 w = min(max(w, 0.0), 1.0)
-                liq_prices = {a: start[a] + w * (adverse[a] - start[a]) for a in adverse}
+                liq_prices = {a: (start[a] + w * (adverse[a] - start[a]))
+                              * (1 - self.liq_slip if self.units[a] > 0 else 1 + self.liq_slip) for a in adverse}
                 notional = sum(abs(self.units[a]) * p for a, p in liq_prices.items())
                 eq_liq = self.cash + sum(self.units[a] * p for a, p in liq_prices.items())
                 remaining = max(0.0, eq_liq - self.liq_fee * notional)

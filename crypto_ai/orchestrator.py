@@ -90,6 +90,28 @@ class Orchestrator:
         return {self.asset: histories} if isinstance(histories, pd.DataFrame) else dict(histories)
 
     # main entry points --------------------------------------------------------------------
+    def set_subbars(self, subbars: dict[str, pd.DataFrame] | None) -> None:
+        """Lower-timeframe candles (e.g. 15m) used ONLY for opt-in intrabar stops: for the bar that
+        opened at ts, the sub-bars with open time in [ts, ts + timeframe) are replayed in order."""
+        self._sub = {}
+        if not subbars:
+            return
+        for a, df in subbars.items():
+            df = df.sort_index()
+            self._sub[a] = (df.index, df["low"].to_numpy(float), df["high"].to_numpy(float))
+
+    def _path(self, ts) -> list[dict[str, tuple[float, float]]] | None:
+        sub = getattr(self, "_sub", None)
+        if not sub:
+            return None
+        end = pd.Timestamp(ts) + pd.Timedelta(self.cfg.market.timeframe)
+        by_time: dict = {}
+        for a, (idx, lo, hi) in sub.items():
+            i, j = idx.searchsorted(pd.Timestamp(ts)), idx.searchsorted(end)
+            for k in range(i, j):
+                by_time.setdefault(idx[k], {})[a] = (float(lo[k]), float(hi[k]))
+        return [by_time[t] for t in sorted(by_time)] or None
+
     def step(self, histories) -> dict[str, Any]:
         """Live/paper: decide on the latest closed bar given all history up to it."""
         hist = self._as_dict(histories)
@@ -144,10 +166,13 @@ class Orchestrator:
             return adv.payload.get("exposure_multiplier") if adv else None
 
         res: StepResult = self.engine.step(str(ts), prices, rets, signals, regimes, book.affinities,
-                                           advisor=advisor, trade=trade, lows=lows, highs=highs)
+                                           advisor=advisor, trade=trade, lows=lows, highs=highs,
+                                           path=self._path(ts) if self.engine.intrabar_stops else None)
         for ev in res.events:
             if ev["type"] == "liquidation":
                 self.bus.publish(Message("liquidation", "venue", ev, ts))
+            elif ev["type"] == "intrabar_stop":
+                self.bus.publish(Message("intrabar_stop", "risk", ev, ts))
         d = res.decision
         for a, e in d.approved.items():
             self.bus.publish(Message("target", "risk", {"asset": a, "exposure": e, "reasons": d.reasons.get(a, []),

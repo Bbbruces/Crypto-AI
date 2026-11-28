@@ -114,6 +114,26 @@ class RiskManager:
                 reasons[a].append(tag or f"gross exposure capped at {gross_cap:.2f}")
         return RiskDecision(timestamp, approved, reasons, False, drawdown, vols)
 
+    def intrabar_check(self, equity: float) -> str | None:
+        """Same stop rules as ``decide``, evaluated on an intrabar equity mark (opt-in intrabar
+        stops). Returns "halt" or "breaker" when a stop fires (state updated as in ``decide``),
+        None otherwise. Peaks are NOT raised by intrabar marks (conservative)."""
+        if self.halted or self.cooldown > 0:
+            return None
+        account_dd = 1 - equity / self.all_time_high if self.all_time_high > 0 else 0.0
+        if account_dd >= self.halt_drawdown:
+            self.halted = True
+            self.equity = equity
+            return "halt"
+        dd = 1 - equity / self.peak_equity if self.peak_equity > 0 else 0.0
+        if dd >= self.max_drawdown:
+            # +1 because decide() at this bar's close consumes one cooldown bar
+            self.cooldown = self.cooldown_bars + 1
+            self.peak_equity = equity
+            self.equity = equity
+            return "breaker"
+        return None
+
     def reset_halt(self) -> None:
         """Human decision only: re-arm trading after a hard stop (the all-time high is kept)."""
         self.halted = False

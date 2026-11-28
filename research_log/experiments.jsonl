@@ -43,3 +43,4 @@
 {"recorded": "2026-11-28T15:26:45+00:00", "run": "q2-exposure-check-dev-20261128", "kind": "diagnostic", "n_trials": 2, "null": false, "note": "core engine: without reversion / only trend at target vol 0.20 (development)"}
 {"recorded": "2026-11-28T15:36:09+00:00", "run": "q4-band-study-preregistration-20261128", "kind": "protocol", "n_trials": 0, "null": false, "note": "band study protocol: choose on dev by Sharpe; adopt if val Sharpe >= 0.25's and val MDD <= 0.25's + 2pp"}
 {"recorded": "2026-11-28T15:38:07+00:00", "run": "q4-band-study-20261128", "kind": "execution", "n_trials": 11, "null": false, "note": "11 band variants x dev+val through the core engine; selection on dev only"}
+{"recorded": "2026-11-28T15:53:17+00:00", "run": "q5-intrabar-liquidation-20261128", "kind": "diagnostic", "n_trials": 0, "null": false, "note": "Q5: close vs 15m intrabar stops, forced-exit and liquidation slippage; dev+val; no selection"}

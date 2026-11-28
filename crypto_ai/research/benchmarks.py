@@ -42,7 +42,8 @@ class ConstantSignal(Strategy):
 
 
 def run_period(cfg: Config, histories: dict[str, pd.DataFrame], start, end, strategies: list[Strategy],
-               initial_cash: float = 10_000.0, venue: Any | None = None) -> dict[str, Any]:
+               initial_cash: float = 10_000.0, venue: Any | None = None,
+               subbars: dict[str, pd.DataFrame] | None = None, on_event=None) -> dict[str, Any]:
     """Warm up on data before `start`, trade in [start, end); return equity, exposure, venue stats.
     `venue` defaults to the spot simulator; pass a (fresh) perps venue to study perps variants."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
@@ -55,13 +56,19 @@ def run_period(cfg: Config, histories: dict[str, pd.DataFrame], start, end, stra
     venue = venue or SimSpotVenue(initial_cash, cfg.execution.fee_bps, cfg.execution.slippage_bps)
     orch = Orchestrator(cfg, venue=venue, strategies=strategies)
     orch.asset = next(iter(hist))
+    if subbars:
+        orch.set_subbars({a: d[d.index < end] for a, d in subbars.items()})
+    if on_event is not None:
+        for topic in ("intrabar_stop", "liquidation"):
+            orch.bus.subscribe(topic, lambda m, t=topic: on_event({"type": t, **m.payload}))
     states = orch.run(hist, start=0, trade_after=warm)
     idx = pd.DatetimeIndex([s["timestamp"] for s in states])
     eq = pd.Series([s["equity"] for s in states], index=idx)
     ex = pd.Series([s["exposure"] for s in states], index=idx)
     tg = pd.Series([s["target"] for s in states], index=idx)
     keep = eq.index >= warm
-    return {"equity": eq[keep], "exposure": ex[keep], "target": tg[keep], "venue": venue}
+    return {"equity": eq[keep], "exposure": ex[keep], "target": tg[keep], "venue": venue,
+            "halted": orch.engine.risk.halted}
 
 
 def buy_and_hold(histories: dict[str, pd.DataFrame], start, end, initial_cash: float = 10_000.0,
