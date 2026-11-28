@@ -60,7 +60,7 @@ class Engine:
              trade: bool = True, lows: dict[str, float] | None = None,
              highs: dict[str, float] | None = None) -> StepResult:
         # 0. venue housekeeping for the bar that just closed (perps: liquidation check, funding)
-        events = self.venue.accrue(prices, lows, highs) if hasattr(self.venue, "accrue") else []
+        events = self.venue.accrue(prices, lows, highs, timestamp=timestamp) if hasattr(self.venue, "accrue") else []
         # 1. observe the bar that just closed
         for a, r in bar_returns.items():
             self.risk.observe(a, r)

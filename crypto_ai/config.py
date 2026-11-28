@@ -89,6 +89,9 @@ class PerpsConfig:
     maintenance_margin: float = 0.05  # fraction of notional (calibrate per venue)
     liquidation_fee: float = 0.01     # fraction of notional lost when liquidated
     min_liq_distance_vol: float = 3.0  # liquidation must be >= this many daily st.devs away
+    venue: str = "generic"            # generic (cross-margin model) | jupiter (Jupiter Perps JLP markets)
+    jupiter_borrow_rate_annual: float = 0.14
+    funding_files: dict = field(default_factory=dict)  # asset -> funding CSV (historical funding, generic venue)
 
 
 @dataclass

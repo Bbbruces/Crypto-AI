@@ -62,6 +62,8 @@ funding_mode = "pessimistic"  # pessimistic: long én short betalen | signed: lo
 maintenance_margin = 0.05   # fractie van notional (per venue kalibreren)
 liquidation_fee = 0.01      # fractie van notional verloren bij liquidatie
 min_liq_distance_vol = 3.0  # liquidatieprijs minstens 3 dag-standaardafwijkingen weg
+venue = "generic"           # generic (cross-margin model) | jupiter (Jupiter Perps JLP-markten, gekozen 28-11-2026)
+jupiter_borrow_rate_annual = 0.14  # Jupiter borrow fee (utilisatie-afhankelijk; voorbeeldwaarde uit de docs)
 
 [notifications]
 # Discord: zet de webhook-URL in de env-variabele DISCORD_WEBHOOK_URL (nooit in dit bestand).

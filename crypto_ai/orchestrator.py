@@ -26,7 +26,7 @@ from .agents import LLMAnalystAgent, Message, MessageBus, NotifierAgent
 from .config import Config
 from .core.engine import Engine, StepResult
 from .core.signals import SignalBook
-from .core.venue import BrokerVenue, SimPerpVenue, Venue
+from .core.venue import BrokerVenue, JupiterPerpVenue, SimPerpVenue, Venue
 from .execution import Broker, PaperBroker
 from .strategies import build_strategies
 
@@ -43,9 +43,15 @@ class Orchestrator:
         if venue is None and broker is None and cfg.perps.enabled:
             pp = cfg.perps
             from .config import bars_per_year
-            venue = SimPerpVenue(cfg.execution.initial_cash, pp.taker_fee_bps, pp.slippage_bps,
-                                 pp.funding_rate_annual, bars_per_year(cfg.market.timeframe), pp.funding_mode,
-                                 pp.maintenance_margin, pp.liquidation_fee)
+            from .core.funding import FundingSchedule
+            schedule = FundingSchedule.from_binance_csv(pp.funding_files) if pp.funding_files else None
+            if pp.venue == "jupiter":
+                venue = JupiterPerpVenue(cfg.execution.initial_cash, 6.0, pp.jupiter_borrow_rate_annual,
+                                         bars_per_year(cfg.market.timeframe))
+            else:
+                venue = SimPerpVenue(cfg.execution.initial_cash, pp.taker_fee_bps, pp.slippage_bps,
+                                     pp.funding_rate_annual, bars_per_year(cfg.market.timeframe), pp.funding_mode,
+                                     pp.maintenance_margin, pp.liquidation_fee, funding_schedule=schedule)
         self.venue: Venue = venue or BrokerVenue(self.broker, self.asset)
         specs: list = list(cfg.strategies.enabled)
         weighting = cfg.portfolio.weighting

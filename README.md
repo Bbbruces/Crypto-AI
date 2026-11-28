@@ -81,6 +81,16 @@ Risicoregels (besluiten van 27-11-2026):
 | Zachte breaker | bij −15%: plat, afkoelperiode, daarna verder |
 | **Harde stop** | bij **−25% vanaf de hoogste stand ooit**: plat tot handmatige vrijgave |
 
+Twee perps-modellen (`perps.venue`):
+
+- `generic`: cross-margin. Funding volgt de **werkelijke historische reeks** zodra je
+  `perps.funding_files` opgeeft (Binance-funding uit `crypto-ai data`), en anders een vaste aanname.
+- `jupiter` (gekozen op 28-11-2026): simuleert de JLP-markten van Jupiter Perps volgens de docs.
+  Margin is geïsoleerd per positie (de equity wordt naar positiegrootte over de posities verdeeld).
+  Openen en sluiten kost 0,06%, plus lineaire impact. Long én short betalen een borrow fee per uur.
+  De onderhoudsmarge is 1/500, en een liquidatie kost de volledige collateral van die positie.
+  Zie `research_log/perps_vergelijking.md`.
+
 De gewenste leverage stel je in via het volatiliteitsdoel (`risk.target_annual_vol`); de
 leverage is daarbij het plafond. Het snelle toernooifilter rekent ook met perps exact hetzelfde
 als de kern (`tests/test_perps.py`). Live perps-handel (Drift / Jupiter Perps) is nog niet gebouwd.
