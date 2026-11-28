@@ -1,0 +1,172 @@
+{
+ "window": [
+  "2020-09-14 04:00:00+00:00",
+  "2023-01-01 00:00:00+00:00"
+ ],
+ "carry": {
+  "BTC": {
+   "total": {
+    "funding": 0.24337494666666215,
+    "basis": 0.004600106831078142,
+    "costs": -0.07499999999999998,
+    "entries": 23,
+    "bars_held": 2742,
+    "avg_hold_bars": 119.21739130434783
+   },
+   "bear": {
+    "funding": 0.006958579999999234,
+    "basis": 0.002115601029576493,
+    "costs": -0.03833333333333332,
+    "entries": 10,
+    "bars_held": 361,
+    "avg_hold_bars": 36.1
+   },
+   "bull": {
+    "funding": 0.2041324999999983,
+    "basis": -0.0031520385563888627,
+    "costs": -0.004999999999999999,
+    "entries": 2,
+    "bars_held": 1496,
+    "avg_hold_bars": 748.0
+   },
+   "sideways": {
+    "funding": 0.03228386666666466,
+    "basis": 0.0056365443578905135,
+    "costs": -0.03166666666666666,
+    "entries": 11,
+    "bars_held": 885,
+    "avg_hold_bars": 80.45454545454545
+   },
+   "median_funding_next_3d_after_entry": 0.0007246299999998929,
+   "share_entries_with_next3d_funding_below_cost": 1.0
+  },
+  "ETH": {
+   "total": {
+    "funding": 0.30389369999999527,
+    "basis": -6.273003896084756e-05,
+    "costs": -0.048333333333333325,
+    "entries": 15,
+    "bars_held": 2811,
+    "avg_hold_bars": 187.4
+   },
+   "bear": {
+    "funding": 0.006731159999998923,
+    "basis": 0.00011570149142066757,
+    "costs": -0.024999999999999994,
+    "entries": 7,
+    "bars_held": 379,
+    "avg_hold_bars": 54.142857142857146
+   },
+   "bull": {
+    "funding": 0.2611176666666651,
+    "basis": -0.0028152824621393933,
+    "costs": -0.0016666666666666663,
+    "entries": 1,
+    "bars_held": 1528,
+    "avg_hold_bars": 1528.0
+   },
+   "sideways": {
+    "funding": 0.036044873333331305,
+    "basis": 0.002636850931757878,
+    "costs": -0.02166666666666666,
+    "entries": 7,
+    "bars_held": 904,
+    "avg_hold_bars": 129.14285714285714
+   },
+   "median_funding_next_3d_after_entry": 0.0006558199999999459,
+   "share_entries_with_next3d_funding_below_cost": 1.0
+  },
+  "SOL": {
+   "total": {
+    "funding": 0.24811554666666213,
+    "basis": 0.01756889156708892,
+    "costs": -0.08333333333333331,
+    "entries": 25,
+    "bars_held": 2856,
+    "avg_hold_bars": 114.24
+   },
+   "bear": {
+    "funding": 0.012578953333331661,
+    "basis": -0.0021678174934283917,
+    "costs": -0.024999999999999994,
+    "entries": 7,
+    "bars_held": 554,
+    "avg_hold_bars": 79.14285714285714
+   },
+   "bull": {
+    "funding": 0.19215561999999936,
+    "basis": 0.0022614522582919045,
+    "costs": -0.02666666666666666,
+    "entries": 8,
+    "bars_held": 1275,
+    "avg_hold_bars": 159.375
+   },
+   "sideways": {
+    "funding": 0.043380973333331116,
+    "basis": 0.017475256802225395,
+    "costs": -0.03166666666666666,
+    "entries": 10,
+    "bars_held": 1027,
+    "avg_hold_bars": 102.7
+   },
+   "median_funding_next_3d_after_entry": 0.0007864000000000005,
+   "share_entries_with_next3d_funding_below_cost": 0.96
+  }
+ },
+ "pairs": {
+  "ETH/BTC": {
+   "windows": 9,
+   "share_stationary_5pct": 0.0,
+   "median_adf": -0.9603927870594472,
+   "median_half_life_bars": 140.04247430432716,
+   "full_period_adf": -1.4121366545868648
+  },
+  "SOL/BTC": {
+   "windows": 9,
+   "share_stationary_5pct": 0.1111111111111111,
+   "median_adf": -0.5688275128197937,
+   "median_half_life_bars": 352.79190876063575,
+   "full_period_adf": -0.9931051123139105
+  },
+  "SOL/ETH": {
+   "windows": 9,
+   "share_stationary_5pct": 0.1111111111111111,
+   "median_adf": -0.5712271551185062,
+   "median_half_life_bars": 355.8569503074879,
+   "full_period_adf": -0.9215485517922759
+  }
+ },
+ "xsection": {
+  "champion_dsr": 0.6244587819735669,
+  "null_dsrs": [
+   0.5947718833739962,
+   0.39329104300939777,
+   0.22891516454105132,
+   0.18408707785313005,
+   0.18266721049922735,
+   0.30216120317965156,
+   0.6338292920865447,
+   0.31901477651258336
+  ],
+  "share_null_above_champion": 0.125,
+  "champion_top_k": 1,
+  "champion_label": "TEAM[xs_reversal(lookback=20) + xs_illiquidity(lookback=335) + xs_bab(lookback=272) + xs_residual_mom(lookback=760) + xs_low_vol(lookback=297)] top1 reb56",
+  "cv_fold_sharpes": [
+   3.228653554962212,
+   -3.252788942557174,
+   14.171779244228825,
+   4.203693321202512,
+   6.549425972304843,
+   14.287320511549604
+  ],
+  "equal_weight_dev": {
+   "ret": -0.049248504000757976,
+   "sharpe": 0.23441613761267174,
+   "vol": 0.6747711817340762,
+   "maxdd": 0.562998249244,
+   "trades": 0,
+   "exposure": 1.0,
+   "turnover": 0.0
+  }
+ }
+}
