@@ -1,0 +1,38 @@
+{
+  "BIN buy&hold BTC/ETH/SOL": {
+    "engine": 2,
+    "sum_ret_forward": 0.005888411628377391,
+    "sum_abs_expo": 1300.0,
+    "n": 1300
+  },
+  "BIN cash (USDT)": {
+    "engine": 2,
+    "sum_ret_forward": 0.0,
+    "sum_abs_expo": 0.0,
+    "n": 1300
+  },
+  "BIN alle 70 gelijk (spot)": {
+    "engine": 2,
+    "sum_ret_forward": -0.040974811620390184,
+    "sum_abs_expo": 54.881192927041575,
+    "n": 1300
+  },
+  "BIN alle 70 gelijk long/short 1x": {
+    "engine": 2,
+    "sum_ret_forward": -0.10206871960199726,
+    "sum_abs_expo": 106.13371566479174,
+    "n": 1300
+  },
+  "BIN keltner+momentum (spot)": {
+    "engine": 2,
+    "sum_ret_forward": -0.13765843898382113,
+    "sum_abs_expo": 98.5367462498782,
+    "n": 1300
+  },
+  "BIN team-8 long/short 2x": {
+    "engine": 2,
+    "sum_ret_forward": -0.24510501754689495,
+    "sum_abs_expo": 255.39396843521342,
+    "n": 1300
+  }
+}

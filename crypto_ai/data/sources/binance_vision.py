@@ -121,11 +121,13 @@ class BinanceVision:
         self.prefetch([f"{root}/monthly/klines/{symbol}/{timeframe}/{symbol}-{timeframe}-{m}.zip"
                        for m in self._months(start, end) if m < this_month])
         for m in self._months(start, end):
+            data = None
             if m < this_month:
                 data = self.fetch_file(f"{root}/monthly/klines/{symbol}/{timeframe}/{symbol}-{timeframe}-{m}.zip")
                 if data is not None:
                     frames.append(self._read_zip(data, KLINE_COLS))
-            else:  # current month: daily files
+            # current month, or a just-finished month whose monthly file is not published yet: daily files
+            if data is None and m >= this_month - 1:
                 for d in pd.date_range(m.start_time, min(m.end_time, pd.Timestamp.now().normalize()), freq="D"):
                     data = self.fetch_file(f"{root}/daily/klines/{symbol}/{timeframe}/{symbol}-{timeframe}-{d:%Y-%m-%d}.zip")
                     if data is not None:

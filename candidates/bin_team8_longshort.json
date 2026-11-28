@@ -1,0 +1,63 @@
+{
+  "created": "2026-11-28T12:16:29+00:00",
+  "weighting": "equal",
+  "strategies": [
+    {
+      "name": "keltner_breakout",
+      "params": {
+        "mult": 2.1045887796521265,
+        "n": 21
+      }
+    },
+    {
+      "name": "pvt",
+      "params": {
+        "n": 37
+      }
+    },
+    {
+      "name": "turtle_55",
+      "params": {
+        "entry": 44
+      }
+    },
+    {
+      "name": "sma_cross",
+      "params": {
+        "fast": 65
+      }
+    },
+    {
+      "name": "momentum",
+      "params": {}
+    },
+    {
+      "name": "obv",
+      "params": {
+        "slow": 76
+      }
+    },
+    {
+      "name": "tema_cross",
+      "params": {
+        "slow": 81
+      }
+    },
+    {
+      "name": "bollinger_breakout",
+      "params": {
+        "k": 2.997699725142513,
+        "n": 13
+      }
+    }
+  ],
+  "label": "TEAM[keltner_breakout(n=21,mult=2.1) + pvt(n=37) + turtle_55(entry=44) + sma_cross(fast=65) + momentum + obv(slow=76) + tema_cross(slow=81) + bollinger_breakout(n=13,k=3)]",
+  "verdict": {
+    "validation_return_positive": true,
+    "validation_sharpe_positive": true,
+    "beats_buy_and_hold_risk_adjusted": false,
+    "validation_survives_deflation": false,
+    "holdout_sealed": true,
+    "candidate_for_holdout": false
+  }
+}

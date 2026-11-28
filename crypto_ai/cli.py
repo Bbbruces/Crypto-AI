@@ -393,6 +393,34 @@ def cmd_league(args) -> None:
         register(Entry(args.name, kind, spec, tokens, tf, str(last), args.note or "", engine_version=LATEST))
         print(f"registered {args.name!r} ({kind}); forward scoring starts after {last}")
         return
+    if args.action in ("add-engine", "add-binance-benchmarks"):
+        from .research.engines import ENGINE_V2
+        from .research.league import binance_histories
+        symbols = (args.symbols or "BTCUSDT,ETHUSDT,SOLUSDT").split(",")
+        market = "futures" if args.short else "spot"
+        hist = binance_histories(symbols, market)
+        last = str(min(d.index[-1] for d in hist.values()))
+        if args.action == "add-binance-benchmarks":
+            for name, typ in (("BIN buy&hold BTC/ETH/SOL", "equal_weight"), ("BIN cash (USDT)", "cash")):
+                try:
+                    register(Entry(name, "binance_benchmark", {"type": typ, "symbols": symbols}, [], "4h", last,
+                                   "benchmark", engine_version=ENGINE_V2))
+                    print(f"registered {name} (forward from {last})")
+                except ValueError as exc:
+                    print(exc)
+            return
+        if not args.name:
+            raise SystemExit("--name is required")
+        if args.file:
+            strategies = _json.loads(Path(args.file).read_text())["strategies"]
+        else:
+            from .strategies import REGISTRY
+            strategies = sorted(REGISTRY)
+        spec = {"strategies": strategies, "weighting": args.weighting, "symbols": symbols, "perps": bool(args.short),
+                "leverage": args.leverage, "target_vol": args.target_vol, "initial_cash": 10_000.0}
+        register(Entry(args.name, "engine", spec, [], "4h", last, args.note or "", engine_version=ENGINE_V2))
+        print(f"registered {args.name!r} (engine v2, {len(strategies)} agents, {market}); forward from {last}")
+        return
     if args.action == "add-benchmarks":
         from .research.engines import LATEST
         universe = load_universe(tokens, tf, min_bars=1, max_age_s=900)
@@ -411,7 +439,8 @@ def cmd_league(args) -> None:
     if not entries:
         raise SystemExit("league is empty: use `crypto-ai league add` / `add-benchmarks`")
     all_tokens = sorted({t for e in entries for t in e.tokens})
-    universe = load_universe(all_tokens, tf, min_bars=1, max_age_s=900 if args.action == "update" else 1e9)
+    universe = (load_universe(all_tokens, tf, min_bars=1, max_age_s=900 if args.action == "update" else 1e9)
+                if all_tokens else {})
     table = standings(entries, universe, sim)
     Path("forward").mkdir(exist_ok=True)
     table.to_csv(Path("forward") / "leaderboard.csv", index=False)
@@ -562,7 +591,12 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_xs_tournament)
 
     p = sub.add_parser("league", help="forward league: score frozen candidates on new data only")
-    p.add_argument("action", choices=["add", "add-benchmarks", "update", "show"])
+    p.add_argument("action", choices=["add", "add-benchmarks", "add-engine", "add-binance-benchmarks", "update", "show"])
+    p.add_argument("--symbols", help="Binance symbols for add-engine (default BTCUSDT,ETHUSDT,SOLUSDT)")
+    p.add_argument("--short", action="store_true", help="add-engine: long/short on perps")
+    p.add_argument("--leverage", type=float, default=1.0)
+    p.add_argument("--target-vol", type=float, default=0.40)
+    p.add_argument("--weighting", default="equal")
     p.add_argument("--file", help="champion.json (time-series or cross-sectional)")
     p.add_argument("--name")
     p.add_argument("--note")

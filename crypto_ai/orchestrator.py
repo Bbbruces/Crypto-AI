@@ -96,15 +96,18 @@ class Orchestrator:
         return self._step(book, hist, max(df.index[-1] for df in hist.values()))
 
     def run(self, histories, start: int | None = None, trade: bool = True,
-            on_step: Callable[[dict], None] | None = None) -> list[dict[str, Any]]:
-        """Backtest / warm-up: replay every bar from `start` through the same _step."""
+            on_step: Callable[[dict], None] | None = None, trade_after=None) -> list[dict[str, Any]]:
+        """Backtest / warm-up: replay every bar from `start` through the same _step.
+        With `trade_after`, bars up to that timestamp only warm up the state (no orders)."""
         hist = self._as_dict(histories)
         book = SignalBook(self.strategies, hist, self.cfg.market.timeframe)
         index = sorted(set().union(*[df.index for df in hist.values()]))
         start = self.warmup - 1 if start is None else start
+        cutoff = pd.Timestamp(trade_after) if trade_after is not None else None
         out = []
         for ts in index[start:]:
-            state = self._step(book, hist, ts, trade=trade)
+            live = trade and (cutoff is None or ts > cutoff)
+            state = self._step(book, hist, ts, trade=live)
             out.append(state)
             if on_step:
                 on_step(state)

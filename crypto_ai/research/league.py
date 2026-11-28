@@ -93,11 +93,73 @@ def entry_returns(e: Entry, universe: dict[str, pd.DataFrame], sim) -> tuple[pd.
     raise ValueError(f"unknown kind {e.kind}")
 
 
+def binance_histories(symbols: list[str], market: str = "spot", timeframe: str = "4h",
+                      end=None) -> dict[str, pd.DataFrame]:
+    """Full Binance history per symbol (perps: spot before the perpetual existed)."""
+    from ..data.sources.binance_vision import BinanceVision
+    end = pd.Timestamp.now(tz="UTC") if end is None else pd.Timestamp(end)
+    out = {}
+    for sym in symbols:
+        spot = BinanceVision("spot").ohlcv(sym, timeframe, "2017-01-01", end)
+        df = spot
+        if market == "futures":
+            fut = BinanceVision("futures").ohlcv(sym, timeframe, "2019-09-01", end)
+            df = pd.concat([spot[spot.index < fut.index[0]], fut]) if len(fut) else spot
+        df = df[["open", "high", "low", "close", "volume"]]
+        out[sym.replace("USDT", "")] = df[~df.index.duplicated(keep="last")].sort_index()
+    return out
+
+
+def engine_returns(e: Entry, histories: dict[str, pd.DataFrame]) -> tuple[pd.Series, pd.Series]:
+    """Engine v2: the frozen spec runs through the real core engine (Orchestrator), exactly as
+    paper/live would: warm-up without orders up to registration, trading afterwards, stops on."""
+    from ..config import load_config
+    from ..core.venue import SimPerpVenue, SimSpotVenue
+    from ..orchestrator import Orchestrator
+
+    spec = e.spec
+    cfg = load_config()
+    cfg.strategies.enabled = list(spec["strategies"])
+    cfg.portfolio.weighting = spec.get("weighting", "equal")
+    cfg.risk.target_annual_vol = spec.get("target_vol", cfg.risk.target_annual_vol)
+    cap = float(spec.get("initial_cash", 10_000.0))
+    if spec.get("perps"):
+        cfg.perps.enabled, cfg.perps.leverage = True, float(spec.get("leverage", 1.0))
+        pp = cfg.perps
+        venue = SimPerpVenue(cap, pp.taker_fee_bps, pp.slippage_bps, pp.funding_rate_annual, 2190, pp.funding_mode,
+                             pp.maintenance_margin, pp.liquidation_fee)
+    else:
+        venue = SimSpotVenue(cap, cfg.execution.fee_bps, cfg.execution.slippage_bps)
+    orch = Orchestrator(cfg, venue=venue)
+    orch.asset = next(iter(histories))
+    states = orch.run(histories, start=0, trade_after=pd.Timestamp(e.registered_at))
+    idx = pd.DatetimeIndex([s["timestamp"] for s in states])
+    eq = pd.Series([s["equity"] for s in states], index=idx)
+    expo = pd.Series([s["exposure"] for s in states], index=idx)
+    return eq.pct_change().fillna(0.0), expo
+
+
+def binance_benchmark_returns(e: Entry, histories: dict[str, pd.DataFrame]) -> tuple[pd.Series, pd.Series]:
+    close = pd.DataFrame({s: d["close"] for s, d in histories.items()}).sort_index()
+    r = close.pct_change().mean(axis=1, skipna=True).fillna(0)
+    if e.spec.get("type") == "cash":
+        r = r * 0
+    return r, pd.Series(0.0 if e.spec.get("type") == "cash" else 1.0, index=r.index)
+
+
 def standings(entries: list[Entry], universe: dict[str, pd.DataFrame], sim) -> pd.DataFrame:
     rows = []
+    hist_cache: dict[tuple, dict] = {}
     for e in entries:
-        metrics = ENGINES[e.engine_version].metrics
-        ret, expo = entry_returns(e, universe, sim)
+        metrics = ENGINES[min(e.engine_version, max(ENGINES))].metrics
+        if e.kind in ("engine", "binance_benchmark"):
+            key = (tuple(e.spec["symbols"]), "futures" if e.spec.get("perps") else "spot")
+            if key not in hist_cache:
+                hist_cache[key] = binance_histories(list(key[0]), key[1])
+            fn = engine_returns if e.kind == "engine" else binance_benchmark_returns
+            ret, expo = fn(e, hist_cache[key])
+        else:
+            ret, expo = entry_returns(e, universe, sim)
         start = pd.Timestamp(e.registered_at)
         fwd, fexpo = ret[ret.index > start], expo[expo.index > start]
         m = metrics(fwd.to_numpy(), fexpo.to_numpy(), sim.bars_per_year) if len(fwd) > 1 else \

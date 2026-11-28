@@ -1,0 +1,27 @@
+{
+  "created": "2026-11-28T12:16:02+00:00",
+  "weighting": "equal",
+  "strategies": [
+    {
+      "name": "keltner_breakout",
+      "params": {
+        "mult": 2.236954235671351
+      }
+    },
+    {
+      "name": "momentum",
+      "params": {
+        "h1": 22
+      }
+    }
+  ],
+  "label": "TEAM[keltner_breakout(mult=2.24) + momentum(h1=22)]",
+  "verdict": {
+    "validation_return_positive": true,
+    "validation_sharpe_positive": true,
+    "beats_buy_and_hold_risk_adjusted": false,
+    "validation_survives_deflation": false,
+    "holdout_sealed": true,
+    "candidate_for_holdout": false
+  }
+}

@@ -10,3 +10,7 @@ from . import v1
 
 ENGINES = {1: v1}
 LATEST = 1
+# Engine v2 = the live core engine (crypto_ai.core via the Orchestrator), used by league entries
+# of kind "engine". It is not a frozen copy: tests/test_engine_v1_golden.py replays every v2
+# entry on fixed data, so any behavioural change to the core fails loudly and must become v3.
+ENGINE_V2 = 2
