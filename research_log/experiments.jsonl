@@ -34,3 +34,5 @@
 {"recorded": "2026-11-28T13:36:30+00:00", "run": "sleeves-carry-pairs-null-20261128", "kind": "sleeve", "n_trials": 40, "null": true, "note": "20 joint block-bootstrap null runs each"}
 {"recorded": "2026-11-28T13:37:54+00:00", "run": "trend-band-variants-dev-20261128", "kind": "timeseries", "n_trials": 3, "null": false, "note": "no-trade band 0.15/0.25/0.35, development only"}
 {"recorded": "2026-11-28T14:35:24+00:00", "run": "benchmarks-diagnostic-20261128", "kind": "diagnostic", "n_trials": 0, "null": false, "note": "benchmarks for dev/val/burned holdout; reporting only, no selection"}
+{"recorded": "2026-11-28T15:06:05+00:00", "run": "benchmarks-diagnostic-gapfix-20261128", "kind": "diagnostic", "n_trials": 0, "null": false, "note": "rerun after the data-gap marking fix in Engine.step; reporting only, no selection"}
+{"recorded": "2026-11-28T15:11:25+00:00", "run": "jupiter-sensitivity-20261128", "kind": "diagnostic", "n_trials": 0, "null": false, "note": "Q3: 2 frozen perps specs x 2 periods (dev, val) x 7 venue variants; sensitivity of results to Jupiter proxies; no selection, holdout untouched"}

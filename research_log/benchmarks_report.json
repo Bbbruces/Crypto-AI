@@ -1,18 +1,18 @@
 {
   "development 2018\u20132022": {
     "systeem": {
-      "total_return": 1.18570249960886,
-      "cagr": 0.16942959088321619,
-      "sharpe": 0.9638167812185735,
-      "sortino": 0.6655792738536419,
-      "calmar": 0.8625863296169411,
-      "max_drawdown": 0.19642044519585278,
-      "avg_exposure": 0.08947284752993709,
-      "turnover_per_year": 10.128396457515723,
-      "total_costs": 1293.580519885381,
-      "total_costs_pct_of_start": 0.1293580519885381,
+      "total_return": 1.1381629908727868,
+      "cagr": 0.1642934642000884,
+      "sharpe": 1.2928913741494807,
+      "sortino": 0.9255925102924178,
+      "calmar": 1.0892979435938224,
+      "max_drawdown": 0.15082509350752082,
+      "avg_exposure": 0.09016161885212459,
+      "turnover_per_year": 10.204066139569537,
+      "total_costs": 1297.8166656409142,
+      "total_costs_pct_of_start": 0.1297816665640914,
       "years": 4.995890410958904,
-      "tracking_error_mean": 0.05436119667784616
+      "tracking_error_mean": 0.054569356014302996
     },
     "buy & hold": {
       "total_return": 1.0877223988075326,
@@ -28,16 +28,16 @@
       "years": 4.995433789954338
     },
     "buy & hold op 9% blootstelling": {
-      "total_return": 0.31269003542292184,
-      "cagr": 0.05597072335262432,
-      "sharpe": 0.7778864824203449,
-      "sortino": 0.9648249189182191,
-      "calmar": 0.46810706137518526,
-      "max_drawdown": 0.11956820986249572,
-      "avg_exposure": 0.07529618217905962,
-      "turnover_per_year": 0.24072897775954294,
-      "total_costs": 20.528030679498173,
-      "total_costs_pct_of_start": 0.0020528030679498174,
+      "total_return": 0.31374064894394027,
+      "cagr": 0.05613983783838572,
+      "sharpe": 0.8473086158257243,
+      "sortino": 1.093861424589631,
+      "calmar": 0.46552662194020533,
+      "max_drawdown": 0.1205942586149168,
+      "avg_exposure": 0.07582432373566904,
+      "turnover_per_year": 0.2436658007476908,
+      "total_costs": 20.796052686515687,
+      "total_costs_pct_of_start": 0.0020796052686515684,
       "years": 4.995890410958904
     },
     "vol-targeted buy & hold": {
@@ -67,16 +67,16 @@
       "years": 4.995890410958904
     },
     "trend long-only (TSMOM)": {
-      "total_return": 9.275580730705688,
-      "cagr": 0.5941446877606313,
-      "sharpe": 1.4439547136919717,
-      "sortino": 1.2204463853786125,
-      "calmar": 1.707205698686064,
-      "max_drawdown": 0.34802173412255455,
-      "avg_exposure": 0.22034216373657728,
-      "turnover_per_year": 20.687567413562565,
-      "total_costs": 6807.26105832499,
-      "total_costs_pct_of_start": 0.6807261058324989,
+      "total_return": 7.406944439979572,
+      "cagr": 0.5313686633085892,
+      "sharpe": 1.5938393210525879,
+      "sortino": 1.3973950337854715,
+      "calmar": 2.331109724734344,
+      "max_drawdown": 0.22794665462139263,
+      "avg_exposure": 0.24561630332924597,
+      "turnover_per_year": 32.44048675646171,
+      "total_costs": 10337.348588405417,
+      "total_costs_pct_of_start": 1.0337348588405417,
       "years": 4.995890410958904
     }
   },
