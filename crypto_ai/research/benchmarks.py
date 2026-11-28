@@ -42,12 +42,17 @@ class ConstantSignal(Strategy):
 
 
 def run_period(cfg: Config, histories: dict[str, pd.DataFrame], start, end, strategies: list[Strategy],
-               initial_cash: float = 10_000.0) -> dict[str, Any]:
-    """Warm up on data before `start`, trade in [start, end); return equity, exposure, venue stats."""
+               initial_cash: float = 10_000.0, venue: Any | None = None) -> dict[str, Any]:
+    """Warm up on data before `start`, trade in [start, end); return equity, exposure, venue stats.
+    `venue` defaults to the spot simulator; pass a (fresh) perps venue to study perps variants."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
+    tz = next(iter(histories.values())).index.tz
+    if tz is not None:  # accept naive dates for tz-aware histories (and vice versa)
+        start = start.tz_localize(tz) if start.tzinfo is None else start.tz_convert(tz)
+        end = end.tz_localize(tz) if end.tzinfo is None else end.tz_convert(tz)
     hist = {s: d[d.index < end] for s, d in histories.items()}
     warm = max(d.index[d.index < start][-1] for d in hist.values() if (d.index < start).any())
-    venue = SimSpotVenue(initial_cash, cfg.execution.fee_bps, cfg.execution.slippage_bps)
+    venue = venue or SimSpotVenue(initial_cash, cfg.execution.fee_bps, cfg.execution.slippage_bps)
     orch = Orchestrator(cfg, venue=venue, strategies=strategies)
     orch.asset = next(iter(hist))
     states = orch.run(hist, start=0, trade_after=warm)

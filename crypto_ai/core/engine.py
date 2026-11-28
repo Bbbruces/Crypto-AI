@@ -59,6 +59,15 @@ class Engine:
                                     high_vol_haircut=r.high_vol_haircut, halt_drawdown=r.halt_drawdown)
         self.execution = ExecutionManager(r.rebalance_threshold, max_gross=self.risk.max_gross,
                                           gross_tolerance=r.gross_drift_tolerance)
+        # last known price per asset: a held asset without a bar (data gap, oracle outage) is
+        # marked at its last price instead of being dropped from equity (which showed up as a
+        # phantom loss and tripped the hard stop). Past information only; no trading in it.
+        self.last_marks: dict[str, float] = {}
+
+    def _marks(self, prices: dict[str, float]) -> dict[str, float]:
+        self.last_marks.update(prices)
+        stale = {a: px for a, px in self.last_marks.items() if a not in prices and self.venue.position(a) != 0}
+        return {**stale, **prices}
 
     def step(self, timestamp: str, prices: dict[str, float], bar_returns: dict[str, float],
              signals: dict[str, dict[str, float]], regimes: dict[str, str],
@@ -71,7 +80,8 @@ class Engine:
         # 1. observe the bar that just closed
         for a, r in bar_returns.items():
             self.risk.observe(a, r)
-        self.risk.observe_equity(self.venue.equity(prices))
+        marks = self._marks(prices)
+        self.risk.observe_equity(self.venue.equity(marks))
         # 2. portfolio: combine agent signals per asset
         if hasattr(self.portfolio, "begin_bar"):
             self.portfolio.begin_bar(timestamp, bar_returns, signals)
@@ -87,11 +97,11 @@ class Engine:
         # 4. risk: final authority
         decision = self.risk.decide(str(timestamp), target.exposures, regimes, advice)
         # 5. execution
-        fills, rejected = (self.execution.execute(str(timestamp), decision.approved, prices, self.venue)
+        fills, rejected = (self.execution.execute(str(timestamp), decision.approved, marks, self.venue)
                            if trade else ([], []))
-        equity = self.venue.equity(prices)
-        exposures = {a: (self.venue.position(a) * prices[a] / equity if equity else 0.0) for a in prices}
+        equity = self.venue.equity(marks)
+        exposures = {a: (self.venue.position(a) * marks[a] / equity if equity else 0.0) for a in marks}
         return StepResult(str(timestamp), prices, target, decision, fills, rejected, equity, exposures, events)
 
     def state(self) -> dict[str, Any]:
-        return {"risk": self.risk.state(), "portfolio": self.portfolio.state()}
+        return {"risk": self.risk.state(), "portfolio": self.portfolio.state(), "last_marks": dict(self.last_marks)}

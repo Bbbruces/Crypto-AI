@@ -85,3 +85,28 @@ def test_live_step_equals_backtest_bar():
     assert st["timestamp"] == bt[-1]["timestamp"]
     assert st["raw"] == pytest.approx(bt[-1]["raw"], abs=1e-12)
     assert st["target"] == pytest.approx(bt[-1]["target"], abs=1e-12)
+
+
+def test_data_gap_marks_held_asset_at_last_price_not_zero():
+    """A missing bar for a held asset must not show up as a loss (it used to drop the position
+    from equity, a phantom -50% that tripped the hard stop)."""
+    from crypto_ai.research.benchmarks import ConstantSignal
+    a = synthetic_ohlcv(400, seed=1)
+    b = synthetic_ohlcv(400, seed=2)
+    gap = b.index[250:262]
+    b_gap = b.drop(gap)
+    cfg = load_config()
+    cfg.risk.halt_drawdown = 0.25
+
+    def run(bdf):
+        o = Orchestrator(cfg, venue=SimSpotVenue(10_000, 10, 5), strategies=[ConstantSignal()])
+        o.asset = "A"
+        return o, pd.Series({s["timestamp"]: s["equity"] for s in o.run({"A": a, "B": bdf}, start=0)})
+
+    o, eq = run(b_gap)
+    held_b = o.venue.position("B")
+    assert held_b > 0
+    in_gap = eq[gap[0]:gap[-1]]
+    assert (in_gap > 0.8 * eq[:gap[0]].iloc[-1]).all()          # no phantom loss
+    assert not o.engine.risk.halted
+    assert o.engine.last_marks["B"] == pytest.approx(float(b["close"].iloc[-1]))

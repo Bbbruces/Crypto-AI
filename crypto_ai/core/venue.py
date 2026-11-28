@@ -143,6 +143,16 @@ class SimPerpVenue:
         self.rejections: list[str] = []
         self._last: dict[str, float] = {}  # previous bar's closes
 
+    @property
+    def provenance(self) -> dict[str, str]:
+        return {
+            "prices": "Binance (or other OHLCV source) candles",
+            "funding": ("real signed Binance funding (CEX proxy, not a DEX venue)" if self.funding_schedule is not None
+                        else f"approximation: constant {self.funding_mode} funding rate"),
+            "margin": "generic cross-margin model (not a specific venue)",
+            "liquidation": "whole account at the bar extreme, minus a liquidation fee",
+        }
+
     def equity(self, prices: dict[str, float]) -> float:
         return max(0.0, self.cash + sum(u * prices[a] for a, u in self.units.items() if u and a in prices))
 
@@ -235,15 +245,35 @@ class JupiterPerpVenue:
     * maintenance: position equity must exceed size/500 (+ close fee); a liquidated position
       loses ALL of its collateral
     * execution at the oracle price (no order-book slippage); keeper delay as optional slippage
+
+    Optional, OFF by default so frozen candidates and the forward league are unchanged
+    (values read on-chain on 28-11-2026 with ``solana/jupiter_perps_data.py``):
+    * ``position_caps=True``: maxPositionSizeUsd per custody (SOL $10M, ETH/BTC $20M); larger
+      targets are clipped and the clip is recorded in ``rejections``
+    * ``additive_impact=True``: extra impact min(max_fee, factor * (size / threshold) ** exponent) bps
+      (APPROXIMATION: on-chain it depends on the open-interest change over the last 60 s, which a
+      backtest cannot know; we assume our own order is the whole imbalance)
+    * ``short_borrow_rate_annual``: shorts borrow USDC from the USDC custody, longs borrow the asset
+      itself, so the rates differ (measured 28-11-2026: long SOL/ETH/BTC 11-13%, short ~6.5%)
+
+    ``provenance`` lists which inputs are real Jupiter data and which are proxies.
     """
 
     name = "sim_jupiter_perps"
     IMPACT_USD_PER_BP = {"SOL": 375_000.0, "ETH": 750_000.0, "BTC": 1_500_000.0}
+    MAX_POSITION_USD = {"SOL": 10_000_000.0, "ETH": 20_000_000.0, "BTC": 20_000_000.0}
+    ADDITIVE_IMPACT = {"SOL": (1.0, 1.25, 1_000_000.0, 100.0), "ETH": (1.0, 1.35, 500_000.0, 100.0),
+                       "BTC": (1.0, 1.25, 750_000.0, 100.0)}  # factor, exponent, threshold USD, max bps
 
     def __init__(self, collateral: float = 10_000.0, base_fee_bps: float = 6.0, borrow_rate_annual: float = 0.14,
                  bars_per_year: int = 2190, max_leverage: float = 250.0, protocol_max_leverage: float = 500.0,
-                 keeper_slippage_bps: float = 0.0, borrow_schedule=None):
+                 keeper_slippage_bps: float = 0.0, borrow_schedule=None, position_caps: bool = False,
+                 additive_impact: bool = False, short_borrow_rate_annual: float | None = None):
         self.free = collateral                  # collateral not posted to a position
+        self.position_caps = position_caps
+        self.additive_impact = additive_impact
+        self.short_borrow_per_bar = (borrow_rate_annual if short_borrow_rate_annual is None
+                                     else short_borrow_rate_annual) / bars_per_year
         self.pos: dict[str, dict[str, float]] = {}  # asset -> {units, entry, collateral, borrow}
         self.base_fee = base_fee_bps / 1e4
         self.borrow_per_bar = borrow_rate_annual / bars_per_year
@@ -257,10 +287,36 @@ class JupiterPerpVenue:
         self._last_ts = None
         self._prices: dict[str, float] = {}  # latest marks seen in accrue()
 
+    @property
+    def provenance(self) -> dict[str, str]:
+        return {
+            "prices": "proxy: Binance spot/futures candles, not the Jupiter (Pyth/Doves) oracle price",
+            "base_fee": "jupiter_onchain: increase/decreasePositionBps = 6",
+            "linear_impact": "jupiter_onchain: tradeImpactFeeScalar (SOL $375k, ETH $750k, BTC $1.5M per bp)",
+            "additive_impact": ("approximation: own order assumed to be the full 60 s imbalance"
+                                if self.additive_impact else "not modelled (small for sizes << $1M)"),
+            "borrow": ("replay of a recorded borrow-rate series" if self.borrow_schedule is not None else
+                       "approximation: constant rate; real rate is utilisation based (jump-rate model)"),
+            "maintenance_margin": "jupiter_onchain: 1 / maxLeverage (500x)",
+            "liquidation": "jupiter_docs: liquidated position loses all its collateral; trigger on bar extreme",
+            "position_caps": ("jupiter_onchain: maxPositionSizeUsd" if self.position_caps else "not applied"),
+            "execution": "approximation: oracle price + optional keeper slippage, no latency model",
+        }
+
+    @staticmethod
+    def _key(asset: str, table: dict[str, Any]) -> str | None:
+        return next((k for k in table if asset.upper().startswith(k)), None)
+
     # ---- accounting ---------------------------------------------------------------------
     def _impact_bps(self, asset: str, size_usd: float) -> float:
-        scalar = next((v for k, v in self.IMPACT_USD_PER_BP.items() if asset.upper().startswith(k)), 375_000.0)
-        return float(np.ceil(size_usd / scalar)) if size_usd > 0 else 0.0
+        if size_usd <= 0:
+            return 0.0
+        k = self._key(asset, self.IMPACT_USD_PER_BP)
+        bps = float(np.ceil(size_usd / (self.IMPACT_USD_PER_BP[k] if k else 375_000.0)))
+        if self.additive_impact:
+            factor, expo, threshold, cap = self.ADDITIVE_IMPACT.get(k or "SOL")
+            bps += min(cap, factor * (size_usd / threshold) ** expo)
+        return bps
 
     def _close_fee(self, asset: str, size_usd: float) -> float:
         return size_usd * (self.base_fee + self._impact_bps(asset, size_usd) / 1e4)
@@ -285,7 +341,7 @@ class JupiterPerpVenue:
                 continue
             p = self.pos[a]
             size = abs(p["units"]) * prices[a]
-            rate = self.borrow_per_bar
+            rate = self.borrow_per_bar if p["units"] > 0 else self.short_borrow_per_bar
             if self.borrow_schedule is not None and self._last_ts is not None and timestamp is not None:
                 r = self.borrow_schedule.rate(a, self._last_ts, timestamp)
                 rate = abs(r) if r is not None else rate
@@ -328,6 +384,12 @@ class JupiterPerpVenue:
         self.free = 0.0
 
     def rebalance(self, asset: str, target_units: float, price: float) -> dict[str, Any] | None:
+        if self.position_caps and price > 0:
+            k = self._key(asset, self.MAX_POSITION_USD)
+            cap = self.MAX_POSITION_USD.get(k) if k else None
+            if cap is not None and abs(target_units) * price > cap:
+                self.rejections.append(f"{asset}: size ${abs(target_units) * price:,.0f} clipped to maxPositionSizeUsd ${cap:,.0f}")
+                target_units = float(np.sign(target_units)) * cap / price
         held = self.position(asset)
         if abs(target_units - held) * price < 1e-6:
             return None

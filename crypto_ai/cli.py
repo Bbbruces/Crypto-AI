@@ -492,6 +492,17 @@ def cmd_league(args) -> None:
         n.send(f"🏆 Forward league — {days:.0f} dagen", "\n".join(lines))
 
 
+def cmd_jupiter_snapshot(args) -> None:
+    """Read-only: record Jupiter Perps custody state (utilisation, borrow parameters, caps)."""
+    from .solana.jupiter_perps_data import append_snapshot, snapshot
+    if args.print:
+        for r in snapshot():
+            print(json.dumps(r))
+        return
+    n = append_snapshot(args.out)
+    print(f"{n} custody rows appended to {args.out}")
+
+
 def cmd_data(args) -> None:
     """Download history from a source and write a coverage/quality report (research_log/data/)."""
     import json as _json
@@ -649,6 +660,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--timeframes", default="4h,1d")
     p.add_argument("--start", default="2017-01-01")
     p.set_defaults(func=cmd_data)
+
+    p = sub.add_parser("jupiter-snapshot", help="read-only: record Jupiter Perps custody state (run hourly)")
+    p.add_argument("--out", default="data/jupiter_perps/custody_snapshots.jsonl")
+    p.add_argument("--print", action="store_true", help="print instead of appending")
+    p.set_defaults(func=cmd_jupiter_snapshot)
 
     p = sub.add_parser("notify-test", help="send a test message to the Discord webhook")
     p.add_argument("--config")
