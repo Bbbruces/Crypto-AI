@@ -492,6 +492,42 @@ def cmd_league(args) -> None:
         n.send(f"🏆 Forward league — {days:.0f} dagen", "\n".join(lines))
 
 
+def cmd_dashboard(args) -> None:
+    """Build the static read-only dashboard (phase 1)."""
+    import pandas as pd
+
+    from .monitoring.dashboard import build, latest_signals
+    signals = None
+    if args.backtest:
+        from .monitoring.store import StateStore
+        from .research.benchmarks import run_period
+        from .research.datasets import splits
+        from .research.holdout import _load
+        from .research.league import _apply
+        from .research.universe_binance import load_binance_universe
+        from .strategies import build_strategy
+        spec = next(r for r in _load() if r["name"] == "alle 70 gelijk (spot)")["spec"]
+        cfg = load_config(args.config)
+        _apply(cfg, spec["config"])
+        sp = splits()
+        a, b = (("2018-01-01", sp["validation"].start) if args.backtest == "development"
+                else (sp["validation"].start, sp["validation"].end))
+        hist, _ = load_binance_universe(spec["symbols"])
+        strategies = [build_strategy(n) for n in spec["strategies"]]
+        store = StateStore(args.store)
+        run_id = f"backtest-{args.backtest}"
+        run_period(cfg, hist, a, b, strategies,
+                   setup=lambda o: store.attach(o, run_id, "backtest", f"alle 70 gelijk (spot), {args.backtest}",
+                                                record_from=pd.Timestamp(a, tz="UTC") if isinstance(a, str) else a))
+        end = pd.Timestamp(b)
+        signals = latest_signals(strategies, {k: d[d.index < end] for k, d in hist.items()})
+        store.save_snapshot(run_id, "signals", signals["asof"], signals)
+        store.close()
+        args.run = run_id
+    out = build(args.store, args.out, run_id=args.run, signals=signals)
+    print(f"dashboard: {out}")
+
+
 def cmd_jupiter_snapshot(args) -> None:
     """Read-only: record Jupiter Perps custody state (utilisation, borrow parameters, caps)."""
     from .solana.jupiter_perps_data import append_snapshot, snapshot
@@ -660,6 +696,16 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--timeframes", default="4h,1d")
     p.add_argument("--start", default="2017-01-01")
     p.set_defaults(func=cmd_data)
+
+    p = sub.add_parser("dashboard", help="build the static read-only dashboard (HTML)")
+    p.add_argument("action", choices=["build"])
+    p.add_argument("--store", default="runs/state.sqlite", help="StateStore (SQLite) to read")
+    p.add_argument("--out", default="dashboard/index.html")
+    p.add_argument("--run", default=None, help="run id in the store (default: the latest)")
+    p.add_argument("--backtest", choices=["development", "validation"], default=None,
+                   help="first write a backtest of the registered candidate into the store")
+    p.add_argument("--config", default=None)
+    p.set_defaults(func=cmd_dashboard)
 
     p = sub.add_parser("jupiter-snapshot", help="read-only: record Jupiter Perps custody state (run hourly)")
     p.add_argument("--out", default="data/jupiter_perps/custody_snapshots.jsonl")

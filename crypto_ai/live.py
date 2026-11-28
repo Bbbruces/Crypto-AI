@@ -57,6 +57,10 @@ def run_forward(cfg: Config, run_dir: Path, iterations: int | None = None, poll_
     notifier = notifier_from_env(cfg.notifications.mention) if cfg.notifications.enabled else None
     broker = build_broker(cfg)
     orch = Orchestrator(cfg, broker=broker, journal_path=run_dir / "journal.jsonl", notifier=notifier)
+    from .monitoring.store import StateStore  # dashboard data (read-only for the dashboard)
+    store = StateStore(run_dir / "state.sqlite")
+    store.attach(orch, run_dir.name, cfg.execution.mode, f"{cfg.market.symbol} {cfg.market.timeframe}",
+                 flush_every_bar=True)
     label = f"{cfg.market.symbol} {cfg.market.timeframe} ({cfg.execution.mode})"
     try:
         _loop(cfg, orch, run_dir, iterations, poll_seconds, notifier, label)

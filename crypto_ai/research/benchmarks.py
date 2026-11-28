@@ -43,7 +43,8 @@ class ConstantSignal(Strategy):
 
 def run_period(cfg: Config, histories: dict[str, pd.DataFrame], start, end, strategies: list[Strategy],
                initial_cash: float = 10_000.0, venue: Any | None = None,
-               subbars: dict[str, pd.DataFrame] | None = None, on_event=None) -> dict[str, Any]:
+               subbars: dict[str, pd.DataFrame] | None = None, on_event=None,
+               setup=None) -> dict[str, Any]:
     """Warm up on data before `start`, trade in [start, end); return equity, exposure, venue stats.
     `venue` defaults to the spot simulator; pass a (fresh) perps venue to study perps variants."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
@@ -58,6 +59,8 @@ def run_period(cfg: Config, histories: dict[str, pd.DataFrame], start, end, stra
     orch.asset = next(iter(hist))
     if subbars:
         orch.set_subbars({a: d[d.index < end] for a, d in subbars.items()})
+    if setup is not None:  # e.g. attach a monitoring StateStore to the bus
+        setup(orch)
     if on_event is not None:
         for topic in ("intrabar_stop", "liquidation"):
             orch.bus.subscribe(topic, lambda m, t=topic: on_event({"type": t, **m.payload}))

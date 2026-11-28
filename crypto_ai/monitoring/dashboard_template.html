@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto-AI dashboard</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  --div-neg: #ec4647; --div-mid: #efefef; --div-pos: #1b64be;
+  --wash: rgba(37,125,224,0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888;
+    --div-neg: #eb6263; --div-mid: #383838; --div-pos: #338ced;
+    --wash: rgba(51,140,237,0.12);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  --div-neg: #eb6263; --div-mid: #383838; --div-pos: #338ced;
+  --wash: rgba(51,140,237,0.12);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { padding: 20px 24px 0; max-width: 1280px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+.sub { color: var(--ink-2); font-size: 13px; }
+nav { display: flex; gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--grid); overflow-x: auto; }
+nav button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-2);
+  font: inherit; font-weight: 500; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--s1); }
+nav button:focus-visible { outline: 2px solid var(--s1); outline-offset: -2px; }
+main { max-width: 1280px; margin: 0 auto; padding: 16px 24px 48px; }
+section[role="tabpanel"] { display: none; }
+section[role="tabpanel"].active { display: block; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); }
+.card { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); padding: 16px; position: relative; min-width: 0; }
+.card h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+.card .note { color: var(--ink-2); font-size: 12px; margin: 0 0 10px; }
+.wide { grid-column: 1 / -1; }
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 16px; }
+.tile { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring); padding: 12px 14px; }
+.tile .k { color: var(--ink-2); font-size: 12px; }
+.tile .v { font-size: 22px; font-weight: 600; margin-top: 2px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.alerts { display: grid; gap: 8px; margin-bottom: 16px; }
+.alert { display: flex; gap: 10px; align-items: flex-start; background: var(--surface); border-radius: 10px;
+  box-shadow: 0 0 0 1px var(--ring); padding: 10px 14px; border-left: 4px solid var(--lvl); }
+.alert .icon { font-weight: 700; color: var(--lvl); width: 18px; text-align: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--ink-2); font-size: 12px; margin: 0 0 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 2px; display: inline-block; border-radius: 1px; }
+.legend i.rect { height: 10px; width: 10px; border-radius: 2px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart:focus-visible { outline: 2px solid var(--s1); outline-offset: 4px; border-radius: 4px; }
+.tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lbl { fill: var(--ink-2); font-size: 11px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ring), 0 4px 14px rgba(0,0,0,0.12); border-radius: 8px; padding: 8px 10px;
+  font-size: 12px; min-width: 150px; z-index: 5; display: none; }
+.tip .when { color: var(--ink-2); margin-bottom: 4px; }
+.tip .row { display: flex; align-items: center; gap: 8px; }
+.tip .row b { font-variant-numeric: tabular-nums; }
+.tip .row i { width: 12px; height: 2px; display: inline-block; }
+.tip .row span { color: var(--ink-2); }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--ink-2); font-size: 12px; }
+.tablewrap { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+th { color: var(--ink-2); font-weight: 500; position: sticky; top: 0; background: var(--surface); }
+td.wrap { white-space: normal; min-width: 220px; }
+.empty { color: var(--ink-2); padding: 24px 0; }
+.scale { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 11px; margin-top: 8px; }
+.scale .bar { height: 8px; width: 160px; border-radius: 2px; }
+code { font-size: 12px; }
+@media (max-width: 600px) { header, main { padding-left: 16px; padding-right: 16px; } }
+@media (forced-colors: active) { .dot, .legend i { forced-color-adjust: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Crypto-AI dashboard</h1>
+  <div class="sub" id="meta"></div>
+  <nav role="tablist" aria-label="Pagina's">
+    <button role="tab" id="tab-portfolio" aria-controls="p-portfolio">Portefeuille</button>
+    <button role="tab" id="tab-agents" aria-controls="p-agents">Agenten</button>
+    <button role="tab" id="tab-execution" aria-controls="p-execution">Execution</button>
+    <button role="tab" id="tab-research" aria-controls="p-research">Onderzoek</button>
+  </nav>
+</header>
+<main>
+  <div class="alerts" id="alerts"></div>
+  <section role="tabpanel" id="p-portfolio" aria-labelledby="tab-portfolio"></section>
+  <section role="tabpanel" id="p-agents" aria-labelledby="tab-agents"></section>
+  <section role="tabpanel" id="p-execution" aria-labelledby="tab-execution"></section>
+  <section role="tabpanel" id="p-research" aria-labelledby="tab-research"></section>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const NL = "nl-NL";
+const F = {
+  usd: v => v == null ? "–" : new Intl.NumberFormat(NL, {style: "currency", currency: "USD", maximumFractionDigits: 0}).format(v),
+  pct: v => v == null ? "–" : new Intl.NumberFormat(NL, {style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1}).format(v),
+  pp: v => v == null ? "–" : new Intl.NumberFormat(NL, {maximumFractionDigits: 1}).format(v * 100) + " pp",
+  x: v => v == null ? "–" : new Intl.NumberFormat(NL, {maximumFractionDigits: 2}).format(v) + "×",
+  int: v => v == null ? "–" : new Intl.NumberFormat(NL).format(v),
+  num: (v, d = 2) => v == null || isNaN(v) ? "–" : new Intl.NumberFormat(NL, {maximumFractionDigits: d, minimumFractionDigits: d}).format(v),
+  text: v => String(v),
+  date: t => new Date(t).toLocaleDateString(NL, {day: "numeric", month: "short", year: "numeric"}),
+  dt: t => new Date(t).toLocaleString(NL, {day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"}),
+};
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent, text) {
+  const n = tag.startsWith("svg:") ? document.createElementNS(SVGNS, tag.slice(4)) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function card(parent, title, note, wide) {
+  const c = el("div", {class: "card" + (wide ? " wide" : "")}, parent);
+  el("h2", {}, c, title);
+  if (note) el("p", {class: "note"}, c, note);
+  return c;
+}
+function table(parent, cols, rows) {
+  const w = el("div", {class: "tablewrap"}, parent);
+  const t = el("table", {}, w);
+  const hr = el("tr", {}, el("thead", {}, t));
+  cols.forEach(c => el("th", {class: c.num ? "num" : null, scope: "col"}, hr, c.label));
+  const tb = el("tbody", {}, t);
+  rows.forEach(r => {
+    const tr = el("tr", {}, tb);
+    cols.forEach(c => el("td", {class: c.num ? "num" : (c.wrap ? "wrap" : null)}, tr, (c.fmt || String)(r[c.key])));
+  });
+  if (!rows.length) el("div", {class: "empty"}, w, "Geen gegevens.");
+  return w;
+}
+function niceTicks(lo, hi, n = 5) {
+  const span = hi - lo || Math.abs(hi) || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => span / s <= n) || 10 * mag;
+  const out = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) out.push(+v.toFixed(12));
+  return out;
+}
+function logTicks(lo, hi) {
+  const out = []; for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
+    for (const m of [1, 2, 5]) { const v = m * Math.pow(10, e); if (v >= lo && v <= hi) out.push(v); }
+  return out;
+}
+
+// ---- line chart: crosshair + tooltip, direct end labels, table view --------------------------
+function lineChart(parent, cfg) {
+  const series = cfg.series.filter(s => s.values.some(v => v != null));
+  if (!series.length) { el("div", {class: "empty"}, parent, "Geen gegevens."); return; }
+  if (series.length >= 2) {
+    const lg = el("div", {class: "legend"}, parent);
+    series.forEach(s => { const sp = el("span", {}, lg); el("i", {style: `background:${css(s.color)}`}, sp); sp.appendChild(document.createTextNode(s.name)); });
+  }
+  const box = el("div", {class: "chart", tabindex: "0", role: "img", "aria-label": cfg.aria || cfg.title || "grafiek"}, parent);
+  const tip = el("div", {class: "tip"}, box);
+  const X = cfg.x.map(t => new Date(t).getTime());
+  const endW = Math.max(...series.map(s => ((s.short || s.name) + " " + cfg.fmt(s.values.filter(v => v != null).slice(-1)[0])).length));
+  const H = cfg.height || 240, M = {l: 64, r: series.length <= 4 ? Math.min(170, 14 + endW * 6.6) : 16, t: 10, b: 26};
+  let idx = null;
+  function draw() {
+    box.querySelectorAll("svg").forEach(n => n.remove());
+    const W = Math.max(320, box.clientWidth || 800), iw = W - M.l - M.r, ih = H - M.t - M.b;
+    const all = series.flatMap(s => s.values.filter(v => v != null));
+    let lo = cfg.yDomain ? cfg.yDomain[0] : Math.min(...all, ...(cfg.refs || []).map(r => r.y));
+    let hi = cfg.yDomain ? cfg.yDomain[1] : Math.max(...all, ...(cfg.refs || []).map(r => r.y));
+    if (cfg.zero && !cfg.log) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const pad = cfg.log ? 1 : 0;
+    const y = cfg.log ? v => M.t + ih * (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)))
+                      : v => M.t + ih * (1 - (v - lo) / (hi - lo));
+    const x0 = X[0], x1 = X[X.length - 1] || x0 + 1, x = t => M.l + iw * (t - x0) / ((x1 - x0) || 1);
+    const svg = el("svg:svg", {viewBox: `0 0 ${W} ${H}`, height: H, "aria-hidden": "true"});
+    box.insertBefore(svg, tip);
+    const ticks = cfg.log ? logTicks(lo, hi) : niceTicks(lo, hi, 5);
+    ticks.forEach(v => {
+      el("svg:line", {x1: M.l, x2: M.l + iw, y1: y(v), y2: y(v), stroke: css("--grid"), "stroke-width": 1}, svg);
+      el("svg:text", {x: M.l - 8, y: y(v) + 4, "text-anchor": "end", class: "tick"}, svg, cfg.fmt(v));
+    });
+    if (!cfg.log && lo < 0 && hi > 0) el("svg:line", {x1: M.l, x2: M.l + iw, y1: y(0), y2: y(0), stroke: css("--axis")}, svg);
+    el("svg:line", {x1: M.l, x2: M.l + iw, y1: M.t + ih, y2: M.t + ih, stroke: css("--axis")}, svg);
+    const nx = Math.max(2, Math.floor(iw / 110));
+    for (let i = 0; i <= nx; i++) {
+      const t = x0 + (x1 - x0) * i / nx;
+      el("svg:text", {x: x(t), y: H - 6, "text-anchor": i === 0 ? "start" : (i === nx ? "end" : "middle"), class: "tick"}, svg,
+         new Date(t).toLocaleString(NL, (x1 - x0) < 3 * 864e5 ? {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}
+           : (x1 - x0) < 120 * 864e5 ? {day: "numeric", month: "short"} : {month: "short", year: "2-digit"}));
+    }
+    (cfg.refs || []).forEach(r => {
+      el("svg:line", {x1: M.l, x2: M.l + iw, y1: y(r.y), y2: y(r.y), stroke: css(r.color), "stroke-width": 1.5, "stroke-dasharray": "5 4"}, svg);
+      el("svg:text", {x: M.l + 6, y: y(r.y) - 5, class: "lbl"}, svg, r.label);
+    });
+    const ends = [];
+    series.forEach(s => {
+      let d = "", started = false, last = null;
+      s.values.forEach((v, i) => {
+        if (v == null || (cfg.log && v <= 0)) { started = false; return; }
+        d += (started ? "L" : "M") + x(X[i]).toFixed(1) + "," + y(v).toFixed(1); started = true; last = i;
+      });
+      if (cfg.area && d) {
+        const base = y(cfg.log ? lo : 0);
+        const first = s.values.findIndex(v => v != null);
+        el("svg:path", {d: d + `L${x(X[last]).toFixed(1)},${base}L${x(X[first]).toFixed(1)},${base}Z`, fill: css(s.color), opacity: 0.14}, svg);
+      }
+      el("svg:path", {d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round"}, svg);
+      if (last != null) ends.push({s, yv: y(s.values[last]), v: s.values[last]});
+    });
+    if (series.length <= 4) {  // direct labels at the line ends, pushed apart
+      ends.sort((a, b) => a.yv - b.yv);
+      for (let i = 1; i < ends.length; i++) if (ends[i].yv - ends[i - 1].yv < 14) ends[i].yv = ends[i - 1].yv + 14;
+      ends.forEach(e => el("svg:text", {x: M.l + iw + 8, y: e.yv + 4, class: "lbl"}, svg, `${e.s.short || e.s.name} ${cfg.fmt(e.v)}`));
+    }
+    const cross = el("svg:line", {y1: M.t, y2: M.t + ih, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden"}, svg);
+    const dots = series.map(s => el("svg:circle", {r: 4, fill: css(s.color), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden"}, svg));
+    function show(i) {
+      idx = i;
+      if (i == null) { cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); tip.style.display = "none"; return; }
+      const px = x(X[i]);
+      cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
+      tip.replaceChildren();
+      el("div", {class: "when"}, tip, F.dt(cfg.x[i]));
+      series.forEach((s, k) => {
+        const v = s.values[i];
+        if (v == null) { dots[k].setAttribute("visibility", "hidden"); return; }
+        dots[k].setAttribute("cx", px); dots[k].setAttribute("cy", y(v)); dots[k].setAttribute("visibility", "visible");
+        const row = el("div", {class: "row"}, tip);
+        el("i", {style: `background:${css(s.color)}`}, row); el("b", {}, row, cfg.fmt(v)); el("span", {}, row, s.name);
+      });
+      tip.style.display = "block";
+      const bw = box.clientWidth, tw = tip.offsetWidth;
+      tip.style.left = Math.min(Math.max(0, px * bw / W + 12), bw - tw) + "px";
+      tip.style.top = "8px";
+    }
+    const hit = el("svg:rect", {x: M.l, y: M.t, width: iw, height: ih, fill: "transparent"}, svg);
+    const nearest = px => { const t = x0 + (px - M.l) / iw * (x1 - x0); let a = 0, b = X.length - 1;
+      while (b - a > 1) { const m = (a + b) >> 1; if (X[m] < t) a = m; else b = m; } return (t - X[a] < X[b] - t) ? a : b; };
+    hit.addEventListener("pointermove", ev => { const r = svg.getBoundingClientRect(); show(nearest((ev.clientX - r.left) * W / r.width)); });
+    hit.addEventListener("pointerleave", () => show(null));
+    box.onkeydown = ev => {
+      if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { ev.preventDefault();
+        const step = Math.max(1, Math.round(X.length / 100)) * (ev.key === "ArrowRight" ? 1 : -1);
+        show(Math.min(X.length - 1, Math.max(0, (idx == null ? X.length - 1 : idx) + step))); }
+      if (ev.key === "Escape") show(null);
+    };
+    box.onblur = () => show(null);
+    if (idx != null) show(idx);
+  }
+  draw();
+  new ResizeObserver(() => draw()).observe(box);
+  // table view (relief for low-contrast series and for readers without hover)
+  const det = el("details", {}, parent); el("summary", {}, det, "Tabelweergave");
+  const k = Math.max(1, Math.ceil(cfg.x.length / 60)), rows = [];
+  for (let i = cfg.x.length - 1; i >= 0; i -= k) { const r = {t: cfg.x[i]}; series.forEach((s, j) => r["s" + j] = s.values[i]); rows.push(r); }
+  table(det, [{key: "t", label: "Datum", fmt: F.date}, ...series.map((s, j) => ({key: "s" + j, label: s.name, num: true, fmt: cfg.fmt}))], rows);
+}
+
+// ---- heatmap: diverging, per-cell tooltip, 2px gaps ------------------------------------------
+function mix(a, b, t) {
+  const h = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  const A = h(a), B = h(b); return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+function divColor(v, max) {
+  const t = Math.max(-1, Math.min(1, v / max));
+  return t >= 0 ? mix(css("--div-mid"), css("--div-pos"), t) : mix(css("--div-mid"), css("--div-neg"), -t);
+}
+function heatmap(parent, cfg) {
+  const box = el("div", {class: "chart"}, parent), tip = el("div", {class: "tip"}, box);
+  function draw() {
+    box.querySelectorAll("svg").forEach(n => n.remove());
+    const L = cfg.rowLabelWidth || 150, T = 26, cw = Math.max(18, Math.min(64, ((box.clientWidth || 600) - L) / cfg.cols.length)), ch = cfg.cellH || 16;
+    const W = L + cw * cfg.cols.length, Hh = T + ch * cfg.rows.length + 4;
+    const svg = el("svg:svg", {viewBox: `0 0 ${W} ${Hh}`, height: Hh, style: `max-width:${W}px`});
+    box.insertBefore(svg, tip);
+    cfg.cols.forEach((c, j) => el("svg:text", {x: L + cw * j + cw / 2, y: T - 8, "text-anchor": "middle", class: "tick"}, svg, c));
+    cfg.rows.forEach((r, i) => {
+      el("svg:text", {x: L - 8, y: T + ch * i + ch / 2 + 4, "text-anchor": "end", class: "tick"}, svg, r);
+      cfg.cols.forEach((c, j) => {
+        const v = cfg.values[i][j];
+        const rect = el("svg:rect", {x: L + cw * j + 1, y: T + ch * i + 1, width: cw - 2, height: ch - 2, rx: 2,
+          fill: v == null ? "transparent" : divColor(v, cfg.max || 1), tabindex: "0", role: "img",
+          "aria-label": `${r}, ${c}: ${v == null ? "–" : cfg.fmt(v)}`}, svg);
+        const on = () => { rect.setAttribute("stroke", css("--ink")); rect.setAttribute("stroke-width", 1.5);
+          tip.replaceChildren(); el("div", {class: "when"}, tip, `${r} · ${c}`);
+          const row = el("div", {class: "row"}, tip); el("b", {}, row, v == null ? "–" : cfg.fmt(v));
+          if (cfg.extra) el("span", {}, row, cfg.extra(i, j));
+          tip.style.display = "block";
+          const bw = box.clientWidth, px = (L + cw * (j + 1)) * bw / W;
+          tip.style.left = Math.min(px + 8, bw - tip.offsetWidth) + "px"; tip.style.top = Math.max(0, (T + ch * i) * bw / W - 10) + "px"; };
+        const off = () => { rect.removeAttribute("stroke"); tip.style.display = "none"; };
+        rect.addEventListener("pointerenter", on); rect.addEventListener("pointerleave", off);
+        rect.addEventListener("focus", on); rect.addEventListener("blur", off);
+      });
+    });
+  }
+  draw(); new ResizeObserver(() => draw()).observe(box);
+  const sc = el("div", {class: "scale"}, parent);
+  el("span", {}, sc, cfg.lowLabel); const b = el("span", {class: "bar"}, sc);
+  b.style.background = `linear-gradient(90deg, ${css("--div-neg")}, ${css("--div-mid")}, ${css("--div-pos")})`;
+  el("span", {}, sc, cfg.highLabel);
+}
+
+function tiles(parent, list) {
+  const w = el("div", {class: "tiles"}, parent);
+  list.forEach(t => {
+    const d = el("div", {class: "tile"}, w); el("div", {class: "k"}, d, t.label);
+    const v = el("div", {class: "v"}, d);
+    if (t.status) { const b = el("span", {class: "badge"}, v); el("span", {class: "dot", style: `background:${css("--" + t.status)}`}, b);
+      b.appendChild(document.createTextNode(F.text(t.value))); }
+    else v.textContent = (F[t.fmt] || String)(t.value);
+  });
+}
+
+// ---- pages --------------------------------------------------------------------------------------
+const ASSET_COLORS = ["--s1", "--s2", "--s3"];
+function pagePortfolio(root) {
+  const P = D.portfolio;
+  if (!P || P.empty) { el("div", {class: "empty"}, root, "Nog geen run in de StateStore. Bouw met `crypto-ai dashboard build --backtest validation` of laat paper/live een store schrijven."); return; }
+  tiles(root, P.tiles);
+  const g = el("div", {class: "grid"}, root);
+  const t = P.rows.map(r => r.t);
+  const c1 = card(g, "Equity: systeem tegenover buy & hold", "Zelfde munten, gelijk gewogen en één keer gekocht bij de eerste bar met alle koersen. Logaritmische schaal.", true);
+  lineChart(c1, {x: t, log: true, fmt: F.usd, series: [
+    {name: "Systeem", short: "Systeem", values: P.rows.map(r => r.equity), color: "--s1"},
+    {name: "Buy & hold (gelijk gewogen)", short: "B&H", values: P.rows.map(r => r.bh), color: "--s2"}]});
+  const c2 = card(g, "Drawdown vanaf de hoogste stand ooit", `Breaker bij ${F.pct(P.breaker)} (afkoelen), harde stop bij ${F.pct(P.halt)} (stil tot handmatige reset). Max in deze run: ${F.pct(P.max_drawdown)}.`);
+  lineChart(c2, {x: t, fmt: F.pct, area: true, yDomain: [-Math.max(P.halt * 1.15, P.max_drawdown * 1.1), 0],
+    series: [{name: "Drawdown", values: P.rows.map(r => -r.dd), color: "--s1"}],
+    refs: [{y: -P.breaker, label: `breaker −${F.pct(P.breaker)}`, color: "--warning"}, {y: -P.halt, label: `harde stop −${F.pct(P.halt)}`, color: "--critical"}]});
+  const c3 = card(g, "Blootstelling per munt", "Werkelijke positie in % van de equity (negatief = short).");
+  lineChart(c3, {x: t, fmt: F.pct, zero: true, series: P.assets.map((a, i) => ({name: a, values: P.rows.map(r => r["x_" + a]), color: ASSET_COLORS[i % 3]}))});
+}
+function pageAgents(root) {
+  const A = D.agents, g = el("div", {class: "grid"}, root);
+  if (A.signals) {
+    const S = A.signals;
+    const c = card(g, "Huidige signalen per agent", `Laatste gesloten bar (${F.dt(S.asof)}). Blauw = long, rood = short, grijs = neutraal. Gegroepeerd per familie.`, true);
+    heatmap(c, {rows: S.agents.map((a, i) => `${S.families[i]} · ${a}`), cols: S.assets, values: S.values, max: 1, fmt: v => F.num(v, 2),
+      rowLabelWidth: 230, cellH: 15, lowLabel: "−1 short", highLabel: "+1 long"});
+    const fam = {}; S.families.forEach((f, i) => { (fam[f] = fam[f] || []).push(i); });
+    const rows = Object.entries(fam).map(([f, ix]) => { const r = {f, n: ix.length};
+      S.assets.forEach((a, j) => r[a] = ix.reduce((s, i) => s + (S.values[i][j] || 0), 0) / ix.length); return r; });
+    const c2 = card(g, "Gemiddeld signaal per familie", "Het gemiddelde dat de Portfolio Manager (gelijk gewogen) per munt meeneemt.");
+    table(c2, [{key: "f", label: "Familie"}, {key: "n", label: "Agenten", num: true}, ...S.assets.map(a => ({key: a, label: a, num: true, fmt: v => F.num(v, 2)}))], rows);
+  } else {
+    card(g, "Huidige signalen per agent", "Niet beschikbaar: bouw met `--backtest` of `--signals` om de laatste signalen te berekenen.", true);
+  }
+  if (A.family_corr) {
+    const c = card(g, "Correlatie tussen families", A.family_corr.source + ". Effectief ±1,8 onafhankelijke families.");
+    heatmap(c, {rows: A.family_corr.names, cols: A.family_corr.names, values: A.family_corr.values, max: 1, fmt: v => F.num(v, 2),
+      rowLabelWidth: 90, cellH: 34, lowLabel: "−1", highLabel: "+1"});
+  }
+  if (A.family_loo) {
+    const c = card(g, "Toegevoegde waarde per familie (echte kern, development)", "Wat er met het systeem gebeurt zonder (of met alleen) een familie. Bewezen op development; niet op validation getoetst.", true);
+    table(c, [{key: "variant", label: "Variant"}, {key: "agents", label: "Agenten", num: true}, {key: "sharpe", label: "Sharpe", num: true, fmt: v => F.num(v, 2)},
+      {key: "max_drawdown", label: "Max DD", num: true, fmt: F.pct}, {key: "calmar", label: "Calmar", num: true, fmt: v => F.num(v, 2)},
+      {key: "cagr", label: "CAGR", num: true, fmt: F.pct}, {key: "exposure", label: "Gem. expo", num: true, fmt: F.pct},
+      {key: "turnover", label: "Turnover/jr", num: true, fmt: F.x}], A.family_loo);
+  }
+}
+function pageExecution(root) {
+  const E = D.execution || {};
+  if (E.tiles) tiles(root, E.tiles);
+  const g = el("div", {class: "grid"}, root);
+  if (E.costs) {
+    const c = card(g, "Cumulatieve kosten", "Fees van de venue, gemodelleerde slippage en funding/borrow (positief = betaald).");
+    lineChart(c, {x: E.costs.map(r => r.t), fmt: F.usd, zero: true, series: [
+      {name: "Fees", values: E.costs.map(r => r.fees), color: "--s1"}, {name: "Slippage", values: E.costs.map(r => r.slippage), color: "--s2"},
+      {name: "Funding / borrow", values: E.costs.map(r => r.funding), color: "--s3"}]});
+  }
+  if (E.provenance && Object.keys(E.provenance).length) {
+    const c = card(g, "Herkomst van de venue-aannames", "Wat echte venue-data is en wat een benadering (provenance van de venue).");
+    table(c, [{key: "k", label: "Onderdeel"}, {key: "v", label: "Bron", wrap: true}], Object.entries(E.provenance).map(([k, v]) => ({k, v})));
+  }
+  if (E.jupiter) {
+    const c = card(g, "Jupiter Perps on-chain (read-only collector)", `Laatste snapshot per custody. Borrow volgens het jump-rate-model (klopt voor SOL/ETH/BTC; voor USDC, de borrow van shorts, lag de gemeten rente hoger: ±6,5% op 28-11). De backtests nemen ${F.pct(E.jupiter_assumption)} aan.`);
+    table(c, [{key: "asset", label: "Custody"}, {key: "ts", label: "Snapshot", fmt: F.dt}, {key: "utilisation", label: "Utilisatie", num: true, fmt: F.pct},
+      {key: "borrow_model", label: "Borrow/jaar", num: true, fmt: F.pct}, {key: "max_position_usd", label: "Max positie", num: true, fmt: v => v ? F.usd(v) : "–"},
+      {key: "impact_usd_per_bp", label: "$ per bp impact", num: true, fmt: v => v ? F.usd(v) : "–"}], E.jupiter);
+  }
+  const c3 = card(g, "Laatste fills", "Nieuwste eerst (max. 40).", true);
+  table(c3, [{key: "ts", label: "Tijd", fmt: F.dt}, {key: "asset", label: "Munt"}, {key: "side", label: "Kant"},
+    {key: "qty", label: "Aantal", num: true, fmt: v => F.num(v, 4)}, {key: "price", label: "Prijs", num: true, fmt: v => F.num(v, 2)},
+    {key: "notional", label: "Bedrag", num: true, fmt: F.usd}], E.fills || []);
+  const c4 = card(g, "Risico-events", "Breakers, harde stops, intrabar-stops, liquidaties en afwijzingen (nieuwste eerst).", true);
+  table(c4, [{key: "ts", label: "Tijd", fmt: F.dt}, {key: "type", label: "Type"}, {key: "details", label: "Details", wrap: true}], E.events || []);
+}
+function pageResearch(root) {
+  const R = D.research || {}, g = el("div", {class: "grid"}, root);
+  if (R.trials) {
+    const c = card(g, "Cumulatieve trials (voor de deflated Sharpe)", `Alle varianten ooit op echte data getest, nultests niet meegeteld. Nu ${F.int(R.cumulative_trials)}.`);
+    lineChart(c, {x: R.trials.map(r => r.t), fmt: v => F.int(Math.round(v)), zero: true, series: [{name: "Trials", values: R.trials.map(r => r.trials), color: "--s1"}]});
+  }
+  if (R.datasets) {
+    const c = card(g, "Datasets: splitsing en status", "Wat gezien of verbrand is, telt nooit meer als onafhankelijk bewijs.");
+    table(c, [{key: "section", label: "Soort"}, {key: "name", label: "Naam", fmt: v => v || "–"}, {key: "start", label: "Van"}, {key: "end", label: "Tot"},
+      {key: "status", label: "Status", fmt: v => v || "–"}, {key: "reason", label: "Reden", wrap: true, fmt: v => v || "–"}], R.datasets);
+  }
+  if (R.league) {
+    const c = card(g, "Forward-league", `Alleen data van na registratie. Stand bijgewerkt ${R.league_updated ? F.dt(R.league_updated) : "–"}; ververs met \`crypto-ai league update\`.`, true);
+    table(c, [{key: "name", label: "Kandidaat"}, {key: "kind", label: "Soort"}, {key: "engine", label: "Engine", num: true}, {key: "days", label: "Dagen", num: true, fmt: v => F.num(+v, 1)},
+      {key: "return", label: "Rendement", num: true, fmt: v => F.pct(+v)}, {key: "sharpe", label: "Sharpe", num: true, fmt: v => F.num(+v, 2)},
+      {key: "max_dd", label: "Max DD", num: true, fmt: v => F.pct(+v)}, {key: "p_value", label: "p", num: true, fmt: v => F.num(+v, 2)}, {key: "note", label: "Notitie", wrap: true}], R.league);
+  }
+  if (R.league_entries) {
+    const c = card(g, "Bevroren deelnemers", "Geregistreerd en niet meer te wijzigen.", true);
+    table(c, [{key: "name", label: "Naam"}, {key: "kind", label: "Soort"}, {key: "engine", label: "Engine", num: true}, {key: "registered", label: "Bevroren sinds", fmt: F.dt},
+      {key: "note", label: "Notitie", wrap: true}], R.league_entries);
+  }
+  if (R.experiments) {
+    const c = card(g, "Experimentregister (laatste 25)", "Append-only; elke run met het aantal varianten.", true);
+    table(c, [{key: "recorded", label: "Vastgelegd"}, {key: "run", label: "Run"}, {key: "kind", label: "Soort"}, {key: "n_trials", label: "Trials", num: true},
+      {key: "null", label: "Nultest", fmt: v => v ? "ja" : "nee"}, {key: "note", label: "Notitie", wrap: true}], R.experiments);
+  }
+  if (R.reports) {
+    const c = card(g, "Rapporten", "In de repository onder research_log/.", true);
+    table(c, [{key: "title", label: "Titel", wrap: true}, {key: "file", label: "Bestand"}], R.reports);
+  }
+}
+
+// ---- shell --------------------------------------------------------------------------------------
+document.getElementById("meta").textContent = `Gebouwd ${F.dt(D.built)}` +
+  (D.run ? ` · run ${D.run.run_id} (${D.run.mode}${D.run.label ? ", " + D.run.label : ""})` : " · geen run") + " · alleen lezen";
+const AL = document.getElementById("alerts");
+const ICON = {critical: "!", serious: "!", warning: "▲", good: "✓"};
+(D.alerts || []).forEach(a => {
+  const d = el("div", {class: "alert", role: "status", style: `--lvl:${css("--" + a.level)}`}, AL);
+  el("span", {class: "icon", "aria-hidden": "true"}, d, ICON[a.level] || "•");
+  const b = el("div", {}, d); el("strong", {}, b, a.title); el("div", {class: "sub"}, b, a.text);
+});
+const pages = {portfolio: pagePortfolio, agents: pageAgents, execution: pageExecution, research: pageResearch};
+const rendered = {};
+function select(name) {
+  if (!pages[name]) name = "portfolio";
+  for (const k of Object.keys(pages)) {
+    const on = k === name;
+    document.getElementById("tab-" + k).setAttribute("aria-selected", on);
+    document.getElementById("tab-" + k).tabIndex = on ? 0 : -1;
+    document.getElementById("p-" + k).classList.toggle("active", on);
+  }
+  if (!rendered[name]) { rendered[name] = true; pages[name](document.getElementById("p-" + name)); }
+  try { history.replaceState(null, "", "#" + name); } catch (e) {}
+}
+Object.keys(pages).forEach(k => document.getElementById("tab-" + k).addEventListener("click", () => select(k)));
+document.querySelector("nav").addEventListener("keydown", ev => {
+  const ks = Object.keys(pages), cur = ks.findIndex(k => document.getElementById("tab-" + k).getAttribute("aria-selected") === "true");
+  if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") { const n = ks[(cur + (ev.key === "ArrowRight" ? 1 : ks.length - 1)) % ks.length];
+    select(n); document.getElementById("tab-" + n).focus(); }
+});
+window.addEventListener("hashchange", () => select(location.hash.slice(1)));
+select(location.hash.slice(1));
+</script>
+</body>
+</html>

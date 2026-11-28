@@ -194,6 +194,21 @@ crypto-ai xs-tournament --null       # nultest op ruis
 Let op survivorship bias: het universum bestaat uit tokens die *nu* liquide zijn. Tokens die in
 de tussentijd zijn verdwenen ontbreken, waardoor met name momentum er beter uitziet dan het was.
 
+## Dashboard (alleen lezen)
+
+Eén zelfstandig HTML-bestand met vier pagina's: portefeuille, agenten, execution en onderzoek.
+Paper en live schrijven elke bar naar `runs/<run>/state.sqlite` (StateStore, SQLite). Het
+dashboard opent die alleen-lezen, samen met het experimentregister, de forward-league, de
+datasetstatus en de Jupiter-snapshots. Het dashboard heeft geen knoppen, geen keys en geen
+netwerk; een harde stop resetten kan alleen via de CLI.
+
+```bash
+crypto-ai dashboard build --backtest validation          # demo: backtest van de kandidaat in runs/state.sqlite
+crypto-ai dashboard build --store runs/<run>/state.sqlite  # een paper-/live-run
+# open dashboard/index.html in de browser; elke 4 uur opnieuw bouwen, bv. met cron:
+# 10 */4 * * * cd ~/Crypto-AI && crypto-ai league update && crypto-ai dashboard build --store runs/<run>/state.sqlite
+```
+
 ## Forward league: de enige test die niet kan overfitten
 
 Kandidaten worden bevroren en geregistreerd. Daarna telt **alleen data van ná de registratie**:
