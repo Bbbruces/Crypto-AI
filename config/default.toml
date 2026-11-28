@@ -29,7 +29,7 @@ max_drawdown = 0.15        # zachte breaker: plat + afkoelperiode, daarna verder
 cooldown_bars = 48
 halt_drawdown = 0.25       # HARDE stop vanaf de hoogste stand ooit: plat tot handmatige vrijgave
 gross_drift_tolerance = 0.02  # herbalanceer als koersdrift de totale blootstelling >2% boven de limiet duwt
-rebalance_threshold = 0.15 # no-trade band: pas handelen als de positie >15% van equity afwijkt (DEX-kosten!)
+rebalance_threshold = 0.25 # no-trade band: pas handelen als de positie >25% van equity afwijkt (gekozen op development 28-11-2026: Sharpe 0,94 → 1,44, 70% minder trades)
 
 [execution]
 mode = "paper"             # paper | dry_run (echte Jupiter-quotes, niets getekend) | live

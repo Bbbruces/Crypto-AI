@@ -110,6 +110,27 @@ def binance_histories(symbols: list[str], market: str = "spot", timeframe: str =
     return out
 
 
+# Configuration in force when the first engine-v2 entries were frozen (2026-11-27). Applied to
+# every engine-v2 entry before its own spec overrides, so later changes to config/default.toml
+# never re-score frozen candidates.
+V2_FROZEN_DEFAULTS = {
+    "risk": {"target_annual_vol": 0.40, "max_leverage": 1.0, "allow_short": False, "max_drawdown": 0.15,
+             "cooldown_bars": 48, "halt_drawdown": 0.25, "rebalance_threshold": 0.15, "gross_drift_tolerance": 0.02,
+             "high_vol_haircut": 0.5},
+    "execution": {"fee_bps": 10.0, "slippage_bps": 5.0},
+    "perps": {"enabled": False, "max_leverage": 5.0, "leverage": 1.0, "taker_fee_bps": 5.0, "slippage_bps": 5.0,
+              "funding_rate_annual": 0.10, "funding_mode": "pessimistic", "maintenance_margin": 0.05,
+              "liquidation_fee": 0.01, "min_liq_distance_vol": 3.0, "venue": "generic"},
+    "portfolio": {"weighting": "equal", "perf_halflife": 168, "min_weight": 0.05, "regime_tilt": 0.5},
+}
+
+
+def _apply(cfg, overrides: dict) -> None:
+    for section, values in overrides.items():
+        for k, v in values.items():
+            setattr(getattr(cfg, section), k, v)
+
+
 def engine_returns(e: Entry, histories: dict[str, pd.DataFrame]) -> tuple[pd.Series, pd.Series]:
     """Engine v2: the frozen spec runs through the real core engine (Orchestrator), exactly as
     paper/live would: warm-up without orders up to registration, trading afterwards, stops on."""
@@ -119,6 +140,8 @@ def engine_returns(e: Entry, histories: dict[str, pd.DataFrame]) -> tuple[pd.Ser
 
     spec = e.spec
     cfg = load_config()
+    _apply(cfg, V2_FROZEN_DEFAULTS)
+    _apply(cfg, spec.get("config", {}))
     cfg.strategies.enabled = list(spec["strategies"])
     cfg.portfolio.weighting = spec.get("weighting", "equal")
     cfg.risk.target_annual_vol = spec.get("target_vol", cfg.risk.target_annual_vol)

@@ -34,5 +34,11 @@
     "sum_ret_forward": -0.24510501754689495,
     "sum_abs_expo": 255.39396843521342,
     "n": 1300
+  },
+  "BIN alle 70 gelijk band 0.25 (spot)": {
+    "engine": 2,
+    "sum_ret_forward": -0.04070613623101993,
+    "sum_abs_expo": 53.35147693713117,
+    "n": 1300
   }
 }

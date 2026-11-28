@@ -32,6 +32,7 @@ def test_core_engine_reproduces_pre_refactor_backtests(name, strategies, weighti
     cfg.risk.max_drawdown, cfg.risk.cooldown_bars = 0.10, 20
     cfg.risk.gross_drift_tolerance = float("inf")  # rules added after the refactor; off = legacy behaviour
     cfg.risk.halt_drawdown = 1.0
+    cfg.risk.rebalance_threshold = 0.15  # the band in force before the refactor
     r = run_backtest(synthetic_ohlcv(2500, "4h", seed=21), cfg)
     assert len(r.curve) == g["n"] and str(r.curve.index[0]) == g["first_ts"]
     assert r.broker.trades == g["trades"]

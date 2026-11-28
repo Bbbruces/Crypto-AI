@@ -1,0 +1,121 @@
+{
+  "window": [
+    "2020-09-14 04:00:00+00:00",
+    "2022-12-31 20:00:00+00:00"
+  ],
+  "carry": {
+    "sharpe": 4.28,
+    "return": 0.225,
+    "maxdd": 0.029,
+    "exposure": 0.37,
+    "regimes": {
+      "bull": 8.79,
+      "bear": -3.4,
+      "sideways": 1.61
+    }
+  },
+  "pairs": {
+    "sharpe": -1.26,
+    "return": -0.61,
+    "maxdd": 0.711,
+    "exposure": 0.4,
+    "regimes": {
+      "bull": -1.87,
+      "bear": 0.32,
+      "sideways": -1.89
+    }
+  },
+  "carry_per_asset": {
+    "BTC": {
+      "sharpe": 3.38,
+      "return": 0.188,
+      "maxdd": 0.04,
+      "exposure": 0.36,
+      "regimes": {
+        "bull": 7.76,
+        "bear": -3.83,
+        "sideways": 0.57
+      }
+    },
+    "ETH": {
+      "sharpe": 5.08,
+      "return": 0.29,
+      "maxdd": 0.021,
+      "exposure": 0.37,
+      "regimes": {
+        "bull": 10.71,
+        "bear": -2.36,
+        "sideways": 1.36
+      }
+    },
+    "SOL": {
+      "sharpe": 2.32,
+      "return": 0.198,
+      "maxdd": 0.031,
+      "exposure": 0.38,
+      "regimes": {
+        "bull": 4.46,
+        "bear": -1.27,
+        "sideways": 1.38
+      }
+    }
+  },
+  "pairs_per_pair": {
+    "ETH/BTC": {
+      "sharpe": -0.11,
+      "return": -0.084,
+      "maxdd": 0.295,
+      "exposure": 0.32,
+      "regimes": {
+        "bull": -0.55,
+        "bear": 1.25,
+        "sideways": -1.27
+      }
+    },
+    "SOL/BTC": {
+      "sharpe": -1.26,
+      "return": -0.804,
+      "maxdd": 0.879,
+      "exposure": 0.47,
+      "regimes": {
+        "bull": -1.81,
+        "bear": 0.57,
+        "sideways": -2.39
+      }
+    },
+    "SOL/ETH": {
+      "sharpe": -1.19,
+      "return": -0.73,
+      "maxdd": 0.821,
+      "exposure": 0.42,
+      "regimes": {
+        "bull": -1.69,
+        "bear": -1.12,
+        "sideways": -0.72
+      }
+    }
+  },
+  "corr_with_trend": {
+    "carry": -0.04,
+    "pairs": 0.02
+  },
+  "trend": {
+    "sharpe": 0.55,
+    "return": 0.26,
+    "maxdd": 0.196,
+    "exposure": 0.0,
+    "regimes": {
+      "bull": 3.1,
+      "bear": -0.87,
+      "sideways": -0.07
+    }
+  },
+  "null_p90": {
+    "carry": 3.52,
+    "pairs": 1.09
+  },
+  "null_median": {
+    "carry": 1.68,
+    "pairs": -0.16
+  }
+}

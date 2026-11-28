@@ -447,7 +447,8 @@ def cmd_league(args) -> None:
             from .strategies import REGISTRY
             strategies = sorted(REGISTRY)
         spec = {"strategies": strategies, "weighting": args.weighting, "symbols": symbols, "perps": bool(args.short),
-                "leverage": args.leverage, "target_vol": args.target_vol, "initial_cash": 10_000.0}
+                "leverage": args.leverage, "target_vol": args.target_vol, "initial_cash": 10_000.0,
+                "config": {"risk": {"rebalance_threshold": args.band}} if args.band is not None else {}}
         register(Entry(args.name, "engine", spec, [], "4h", last, args.note or "", engine_version=ENGINE_V2))
         print(f"registered {args.name!r} (engine v2, {len(strategies)} agents, {market}); forward from {last}")
         return
@@ -633,6 +634,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--leverage", type=float, default=1.0)
     p.add_argument("--target-vol", type=float, default=0.40)
     p.add_argument("--weighting", default="equal")
+    p.add_argument("--band", type=float, help="add-engine: no-trade band frozen into the entry")
     p.add_argument("--file", help="champion.json (time-series or cross-sectional)")
     p.add_argument("--name")
     p.add_argument("--note")
