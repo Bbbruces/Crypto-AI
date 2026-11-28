@@ -81,7 +81,8 @@ def metrics(ret: np.ndarray, pos: np.ndarray, bars_per_year: int) -> dict[str, f
 
 
 def simulate_asset(signal: np.ndarray, close: np.ndarray, cfg: SimConfig, low: np.ndarray | None = None,
-                   high: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+                   high: np.ndarray | None = None, funding: np.ndarray | None = None
+                   ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Drift-aware fast simulation (matches core.Engine with one asset, equal weights, no
     regime haircut and no drawdown breaker; see tests/test_parity.py).
 
@@ -131,7 +132,10 @@ def simulate_asset(signal: np.ndarray, close: np.ndarray, cfg: SimConfig, low: n
             ret[i] = e * r[i]
             e = e * (1 + r[i]) / (1 + e * r[i]) if (1 + e * r[i]) != 0 else 0.0
             if cfg.perp and e != 0.0:
-                f = abs(e) * fund if cfg.funding_mode == "pessimistic" else e * fund
+                if funding is not None and not np.isnan(funding[i]):
+                    f = e * funding[i]      # real historical funding: longs pay positive rates
+                else:
+                    f = abs(e) * fund if cfg.funding_mode == "pessimistic" else e * fund
                 ret[i] = (1 + ret[i]) * (1 - f) - 1
                 e = e / (1 - f)
         t = target[i]

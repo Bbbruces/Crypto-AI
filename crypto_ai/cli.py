@@ -127,6 +127,72 @@ def cmd_notify_test(args) -> None:
     print("sent" if ok else "FAILED (see log)")
 
 
+def cmd_research(args) -> None:
+    """Tournament on the long Binance history: evolve on development, select on validation.
+    The final holdout is excluded from the data by construction."""
+    import json as _json
+
+    from .config import bars_per_year
+    from .research import registry
+    from .research.datasets import splits
+    from .research.simulate import SimConfig
+    from .research.tournament import Tournament, TournamentConfig, block_bootstrap_universe
+    from .research.universe_binance import load_binance_universe, market_regimes
+
+    cfg = load_config(args.config)
+    tf = "4h"
+    universe, funding = load_binance_universe(args.symbols.split(","), tf)
+    regimes = market_regimes(universe)
+    if args.null:
+        universe, funding = block_bootstrap_universe(universe, funding, seed=args.null_seed)
+    sp = splits()
+    pp = cfg.perps
+    sim = SimConfig(bars_per_year=bars_per_year(tf), target_vol=args.target_vol, max_leverage=args.leverage,
+                    allow_short=args.short, band=cfg.risk.rebalance_threshold,
+                    cost_bps=(pp.taker_fee_bps + pp.slippage_bps) if args.short else
+                    (cfg.execution.fee_bps + cfg.execution.slippage_bps),
+                    slippage_bps=pp.slippage_bps if args.short else cfg.execution.slippage_bps,
+                    gross_tolerance=cfg.risk.gross_drift_tolerance, perp=args.short,
+                    funding_rate_annual=pp.funding_rate_annual, maintenance_margin=pp.maintenance_margin,
+                    liquidation_fee=pp.liquidation_fee)
+    tcfg = TournamentConfig(generations=args.generations, seed=args.seed, workers=args.workers, folds=args.folds,
+                            selection="dev_cv_val", cuts=(str(sp["validation"].start), str(sp["validation"].end)))
+    out = _run_dir(args.out)
+    out = out.rename(out.parent / f"research-{out.name}{'-null' if args.null else ''}")
+    t = Tournament(universe, sim, tcfg, out, funding=funding, regimes=None if args.null else regimes)
+    if not args.null:
+        t.prior_trials = registry.cumulative_trials()
+    print(f"universe {', '.join(f'{s} {d.index[0]:%Y-%m}' for s, d in universe.items())} → {sp['validation'].end:%Y-%m-%d} "
+          f"| {'long/short perps ' + str(args.leverage) + 'x' if args.short else 'long-only spot'} | "
+          f"development < {t.cuts[0]:%Y-%m-%d} ≤ validation < {t.cuts[1]:%Y-%m-%d} | holdout: gesloten")
+    champ = t.run()
+    final = t.finalize_dev_val(champ)
+    registry.record(out.name, "timeseries", len(t.evaluated), args.null, champion=final["champion"]["label"],
+                    selection="dev_cv_val", universe=list(universe), short=args.short)
+    t.save_dev_val(final)
+    c, b = final["champion"]["scores"], final["baseline_all_agents"]["scores"]
+    fmt = lambda m: (f"rend {m['ret']:+7.1%} | CAGR {m.get('cagr', 0):+6.1%} | Sharpe {m['sharpe']:+5.2f} | "
+                     f"Sortino {m.get('sortino', 0):+5.2f} | Calmar {m.get('calmar', 0):+5.2f} | maxDD {m['maxdd']:5.1%} | "
+                     f"expo {m['exposure']:.0%}")
+    print("\n=== Generaties ===")
+    for h in t.history:
+        print(f"gen {h['generation']:>2}: {h['evaluated_total']:>5} varianten | beste dev {h['best_train']:+.2f} | "
+              f"kampioen val {h['champion_val']:+.2f}  {h['champion'][:70]}")
+    print(f"\n=== Kampioen: {final['champion']['label']}")
+    for name, key in (("development", "devx"), ("validation", "valx")):
+        print(f"  {name:<12} {fmt(c[key])}  fitness {c[key]['fitness']:+.2f}")
+        print(f"  {'':<12} perioden " + " ".join(f"{x:+.1f}" for x in c[key]["fold_sharpes"]) +
+              "  regimes " + " ".join(f"{k} {v:+.1f}" for k, v in c[key].get("regime_sharpe", {}).items()))
+    print(f"  alle 70 (val) {fmt(b['valx'])}")
+    print(f"  buy&hold (val) rend {final['buy_and_hold']['valx']['ret']:+7.1%} | Sharpe {final['buy_and_hold']['valx']['sharpe']:+5.2f} | "
+          f"maxDD {final['buy_and_hold']['valx']['maxdd']:5.1%}")
+    print(f"\n{final['run_trials']} varianten deze run, {final['n_trials']} cumulatief | Deflated Sharpe (val) "
+          f"{final['deflated_sharpe_val']:.1%}")
+    for k, v in final["verdict"].items():
+        print(f"  [{'x' if v else ' '}] {k}")
+    print(f"results: {out}")
+
+
 def cmd_tournament(args) -> None:
     from .config import bars_per_year
     from .research.simulate import SimConfig
@@ -396,6 +462,21 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--synthetic", action="store_true", help="offline smoke test on synthetic data")
     p.add_argument("--out", default="runs")
     p.set_defaults(func=cmd_tournament)
+
+    p = sub.add_parser("research", help="tournament on the long Binance history (dev → validation; holdout sealed)")
+    p.add_argument("--config")
+    p.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
+    p.add_argument("--short", action="store_true", help="long/short on perps with real funding")
+    p.add_argument("--leverage", type=float, default=1.0)
+    p.add_argument("--target-vol", type=float, default=0.40)
+    p.add_argument("--generations", type=int, default=15)
+    p.add_argument("--folds", type=int, default=8)
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--null", action="store_true", help="joint block-bootstrap null (no predictability)")
+    p.add_argument("--null-seed", type=int, default=0)
+    p.add_argument("--out", default="runs")
+    p.set_defaults(func=cmd_research)
 
     p = sub.add_parser("xs-tournament", help="evolve cross-sectional (token ranking) strategies")
     p.add_argument("--config")

@@ -40,6 +40,10 @@ PERIODS = ("train", "val", "test")
 _FOLDS = 6
 _TIME_PENALTY = 0.5
 _MIN_EXPOSURE = 0.10
+_FUNDING: dict[str, np.ndarray] = {}
+_REGIMES: pd.Series | None = None
+_VAL_FOLDS = 3
+FOLD_CAP = 3.0
 
 Member = tuple[str, tuple[tuple[str, Any], ...]]
 
@@ -91,6 +95,9 @@ class TournamentConfig:
     folds: int = 6
     time_penalty: float = 0.5    # penalise Sharpe that is inconsistent across folds
     min_exposure: float = 0.10   # below this average exposure, fitness is scaled down (no "always flat")
+    cuts: tuple[str, str] | None = None  # explicit (validation start, validation end); overrides `split`
+    val_folds: int = 3
+    shortlist: int = 10          # dev_cv_val: champion = best validation among the top-N on development
     min_trades: int = 3
     consistency_penalty: float = 0.25
     seed: int = 42
@@ -119,18 +126,75 @@ def _simulate(members: tuple[Member, ...]) -> dict[str, pd.Series]:
     out = {}
     for sym, df in _UNIVERSE.items():
         sig = np.mean([_signal(m, sym) for m in members], axis=0)
-        ret, expo, _ = simulate_asset(sig, df["close"].to_numpy(), _SIM)  # same rules as core.Engine
+        ret, expo, _ = simulate_asset(sig, df["close"].to_numpy(), _SIM, df["low"].to_numpy(),
+                                      df["high"].to_numpy(), _FUNDING.get(sym))  # same rules as core.Engine
         out[sym] = (pd.Series(ret, index=df.index), pd.Series(expo, index=df.index))
     return out
+
+
+def _sharpe(r: np.ndarray, bpy: int) -> float:
+    r = r[~np.isnan(r)]
+    return float(r.mean() / r.std() * math.sqrt(bpy)) if len(r) > 5 and r.std() > 0 else 0.0
+
+
+def extended_score(results, lo, hi, folds: int, min_trades: int, penalty: float) -> dict[str, Any]:
+    """Robust multi-criteria fitness on [lo, hi):
+    median and worst of fold Sharpes (each capped at +/-3 so one extreme period cannot win),
+    fold dispersion, the worst market regime, a drawdown penalty beyond 50%, an exposure floor
+    and a minimum activity; Sortino and Calmar are reported alongside."""
+    bpy = _SIM.bars_per_year
+    rets = {s: _slice(r, lo, hi) for s, (r, _) in results.items()}
+    expo = {s: _slice(e, lo, hi) for s, (_, e) in results.items()}
+    port = pd.DataFrame(rets).mean(axis=1, skipna=True).dropna()
+    gross = pd.DataFrame(expo).abs().mean(axis=1, skipna=True).reindex(port.index).fillna(0)
+    if len(port) < 50:
+        return {"fitness": -math.inf}
+    m = metrics(port.to_numpy(), gross.to_numpy(), bpy)
+    edges = np.linspace(0, len(port), folds + 1).astype(int)
+    fs = np.array([_sharpe(port.iloc[a:b].to_numpy(), bpy) for a, b in zip(edges[:-1], edges[1:])])
+    fsc = np.clip(fs, -FOLD_CAP, FOLD_CAP)
+    regime_sharpe = {}
+    if _REGIMES is not None:
+        reg = _REGIMES.reindex(port.index, method="ffill")
+        for name in ("bull", "bear", "sideways"):
+            mask = (reg == name).to_numpy()
+            if mask.sum() > 100:
+                regime_sharpe[name] = _sharpe(port.to_numpy()[mask], bpy)
+    worst_regime = min(np.clip(list(regime_sharpe.values()), -FOLD_CAP, FOLD_CAP)) if regime_sharpe else 0.0
+    downside = port[port < 0].std() * math.sqrt(bpy)
+    sortino = float(port.mean() * bpy / downside) if downside > 0 else 0.0
+    years = len(port) / bpy
+    cagr = (1 + m["ret"]) ** (1 / years) - 1 if years > 0 and m["ret"] > -1 else -1.0
+    calmar = cagr / m["maxdd"] if m["maxdd"] > 0 else 0.0
+    asset_sh = [_sharpe(r.to_numpy(), bpy) for r in rets.values() if len(r) > 50]
+    fit = (float(np.median(fsc)) + 0.25 * float(fsc.min()) - 0.25 * float(fsc.std()) + 0.25 * worst_regime
+           - penalty * float(np.std(asset_sh)) - 2.0 * max(0.0, m["maxdd"] - 0.5))
+    trades = np.mean([int((np.abs(np.diff(e.to_numpy())) > 1e-12).sum()) for e in expo.values()])
+    if trades < min_trades:
+        fit = min(fit, 0.0)
+    if fit > 0 and _MIN_EXPOSURE > 0:
+        fit *= min(1.0, m["exposure"] / _MIN_EXPOSURE)
+    return {**m, "fitness": float(fit), "fold_sharpes": fs.tolist(), "folds_positive": float((fs > 0).mean()),
+            "regime_sharpe": regime_sharpe, "sortino": sortino, "calmar": float(calmar), "cagr": float(cagr),
+            "avg_trades": float(trades), "asset_sharpe": dict(zip(rets, asset_sh))}
+
+
+def _worker_signal(args):
+    m, sym = args
+    return (m, sym), _signal(m, sym)
 
 
 def _worker_eval(args):
     members, cuts, periods, penalty, min_trades = args
     try:
         res = _simulate(members)
-        out = score(res, cuts, [p for p in periods if p != "cv"], penalty, min_trades)
+        out = score(res, cuts, [p for p in periods if p not in ("cv", "devx", "valx")], penalty, min_trades)
         if "cv" in periods:
             out["cv"] = _cv_score(res, cuts, penalty, min_trades)
+        if "devx" in periods:
+            out["devx"] = extended_score(res, None, cuts[0], _FOLDS, min_trades, penalty)
+        if "valx" in periods:
+            out["valx"] = extended_score(res, cuts[0], cuts[1], _VAL_FOLDS, min_trades, penalty)
         return out
     except Exception as exc:  # a broken parameter combo should not kill the tournament
         return {"error": f"{type(exc).__name__}: {exc}"}
@@ -209,10 +273,10 @@ def portfolio_returns(members: tuple[Member, ...], cuts, period: str) -> pd.Seri
 # ---------------------------------------------------------------------------------
 class Tournament:
     def __init__(self, universe: dict[str, pd.DataFrame], sim: SimConfig, cfg: TournamentConfig,
-                 out_dir: Path):
-        global _UNIVERSE, _SIM, _FOLDS, _TIME_PENALTY, _MIN_EXPOSURE
+                 out_dir: Path, funding: dict[str, np.ndarray] | None = None, regimes: pd.Series | None = None):
+        global _UNIVERSE, _SIM, _FOLDS, _TIME_PENALTY, _MIN_EXPOSURE, _FUNDING, _REGIMES, _VAL_FOLDS
         _UNIVERSE, _SIM, _FOLDS, _TIME_PENALTY = universe, sim, cfg.folds, cfg.time_penalty
-        _MIN_EXPOSURE = cfg.min_exposure
+        _MIN_EXPOSURE, _FUNDING, _REGIMES, _VAL_FOLDS = cfg.min_exposure, funding or {}, regimes, cfg.val_folds
         _SIGNAL_CACHE.clear()
         self.universe = universe
         self.sim = sim
@@ -227,9 +291,15 @@ class Tournament:
         end = max(df.index[-1] for df in universe.values())
         span = end - start
         self.cuts = (start + span * cfg.split[0], start + span * cfg.split[1])
-        self.sel = "cv" if cfg.selection == "cv" else "train"
-        self.pick = "cv" if cfg.selection == "cv" else "val"
-        self.eval_periods = ("cv",) if cfg.selection == "cv" else ("train", "val")
+        if cfg.cuts:
+            self.cuts = tuple(pd.Timestamp(c, tz="UTC") if pd.Timestamp(c).tzinfo is None else pd.Timestamp(c)
+                              for c in cfg.cuts)
+        if cfg.selection == "dev_cv_val":
+            self.sel, self.pick, self.eval_periods = "devx", "valx", ("devx", "valx")
+        elif cfg.selection == "cv":
+            self.sel, self.pick, self.eval_periods = "cv", "cv", ("cv",)
+        else:
+            self.sel, self.pick, self.eval_periods = "train", "val", ("train", "val")
 
     # ---- variation operators ---------------------------------------------------
     def _mutate_member(self, m: Member, scale: float = 0.3) -> Member:
@@ -274,6 +344,13 @@ class Tournament:
         periods = periods or self.eval_periods
         todo = [c for c in cands if c.key not in self.evaluated]
         args = [(c.members, self.cuts, periods, self.cfg.consistency_penalty, self.cfg.min_trades) for c in todo]
+        need = sorted({(m, sym) for c in todo for m in c.members for sym in _UNIVERSE if (m, sym) not in _SIGNAL_CACHE},
+                      key=str)
+        if need and self.cfg.workers > 1:
+            # compute signals in parallel once; later forks inherit the filled cache
+            with ProcessPoolExecutor(self.cfg.workers) as ex:
+                for key, sig in ex.map(_worker_signal, need, chunksize=2):
+                    _SIGNAL_CACHE[key] = sig
         if self.cfg.workers > 1 and len(todo) > 8:
             # warm the signal cache for single agents in the parent so forks inherit it
             with ProcessPoolExecutor(self.cfg.workers) as ex:
@@ -292,6 +369,9 @@ class Tournament:
         return sorted(pool, key=lambda c: c.fitness(period), reverse=True)
 
     def champion(self) -> Candidate:
+        if self.sel == "devx":  # optimise on development, select on validation among the shortlist
+            short = [c for c in self.ranked("devx")[: self.cfg.shortlist] if c.fitness("devx") > 0]
+            return self.ranked("valx", short)[0] if short else self.ranked("devx")[0]
         if self.sel == "cv":
             return self.ranked("cv")[0]
         eligible = [c for c in self.evaluated.values() if c.fitness("train") > 0]
@@ -305,10 +385,11 @@ class Tournament:
         for gen in range(cfg.generations):
             self._evaluate(population)
             ranked = self.ranked(self.sel, [c for c in population if c.key in self.evaluated])
+            top = self.ranked(self.sel)[0]
             champ = self.champion()
-            improved = champ.fitness(self.pick) > best_val + 0.01
-            best_val, stale = (champ.fitness(self.pick), 0) if improved else (best_val, stale + 1)
-            top = ranked[0]
+            objective = top.fitness(self.sel) if self.sel == "devx" else champ.fitness(self.pick)
+            improved = objective > best_val + 0.01
+            best_val, stale = (objective, 0) if improved else (best_val, stale + 1)
             self.history.append({
                 "generation": gen, "evaluated_total": len(self.evaluated), "population": len(population),
                 "best_train": top.fitness(self.sel), "best_train_label": top.label,
@@ -388,6 +469,60 @@ class Tournament:
                 "n_trials": n_trials, "deflated_sharpe_val": dsr, "test_pvalue": p_test, "verdict": verdict,
                 "cuts": [str(c) for c in self.cuts]}
 
+    def finalize_dev_val(self, champ: Candidate) -> dict[str, Any]:
+        """Development + validation report. The final holdout is not part of the data at all."""
+        baseline = Candidate(tuple(member(n) for n in sorted(REGISTRY)), "baseline")
+        for c in (champ, baseline):
+            res = _simulate(c.members)
+            c.scores["devx"] = extended_score(res, None, self.cuts[0], _FOLDS, self.cfg.min_trades,
+                                              self.cfg.consistency_penalty)
+            c.scores["valx"] = extended_score(res, self.cuts[0], self.cuts[1], _VAL_FOLDS, self.cfg.min_trades,
+                                              self.cfg.consistency_penalty)
+        bh = {}
+        for name, (lo, hi) in {"devx": (None, self.cuts[0]), "valx": (self.cuts[0], self.cuts[1])}.items():
+            rets = pd.DataFrame({s: _slice(df["close"].pct_change(), lo, hi) for s, df in self.universe.items()})
+            port = rets.mean(axis=1, skipna=True).dropna().to_numpy()
+            bh[name] = metrics(port, np.ones(len(port)), self.sim.bars_per_year)
+        n_trials = self.prior_trials + len(self.evaluated)
+        val_sharpes = np.array([c.scores["valx"].get("sharpe", 0.0) for c in self.evaluated.values()
+                                if "valx" in c.scores]) / math.sqrt(self.sim.bars_per_year)
+        val_ret = portfolio_returns(champ.members, self.cuts, "val").to_numpy()
+        dsr = deflated_sharpe(val_ret, n_trials, float(val_sharpes.var()))
+        v = champ.scores["valx"]
+        verdict = {
+            "validation_return_positive": v["ret"] > 0,
+            "validation_sharpe_positive": v["sharpe"] > 0,
+            "beats_buy_and_hold_risk_adjusted": v["sharpe"] > bh["valx"]["sharpe"],
+            "validation_survives_deflation": dsr > 0.95,
+            "holdout_sealed": True,
+        }
+        verdict["candidate_for_holdout"] = all(verdict[k] for k in ("validation_return_positive",
+                                                                     "validation_survives_deflation",
+                                                                     "beats_buy_and_hold_risk_adjusted"))
+        return {"selection": "dev_cv_val", "run_trials": len(self.evaluated), "n_trials": n_trials,
+                "champion": champ.to_json(), "baseline_all_agents": baseline.to_json(), "buy_and_hold": bh,
+                "deflated_sharpe_val": dsr, "verdict": verdict, "cuts": [str(c) for c in self.cuts]}
+
+    def save_dev_val(self, final: dict[str, Any]) -> None:
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        (self.out / "champion.json").write_text(json.dumps({
+            "created": stamp, "weighting": "equal", "strategies": final["champion"]["members"],
+            "label": final["champion"]["label"], "verdict": final["verdict"]}, indent=2))
+        (self.out / "result.json").write_text(json.dumps(final, indent=2, default=str))
+        rows = [{"label": c.label, "origin": c.origin, "gen": c.generation, "n_agents": len(c.members),
+                 **{f"{p}_{k}": c.scores.get(p, {}).get(k) for p in ("devx", "valx")
+                    for k in ("fitness", "sharpe", "sortino", "calmar", "ret", "maxdd", "exposure", "folds_positive")}}
+                for c in self.ranked("devx")]
+        pd.DataFrame(rows).to_csv(self.out / "leaderboard.csv", index=False)
+        pd.DataFrame(self.history).to_csv(self.out / "generations.csv", index=False)
+        gen0 = [c for c in self.evaluated.values() if c.origin == "default"]
+        pd.DataFrame([{"agent": c.members[0][0], "category": REGISTRY[c.members[0][0]].category,
+                       "theory": REGISTRY[c.members[0][0]].theory,
+                       **{f"{p}_{k}": c.scores.get(p, {}).get(k) for p in ("devx", "valx")
+                          for k in ("fitness", "sharpe", "folds_positive")},
+                       **{f"dev_{r}": c.scores.get("devx", {}).get("regime_sharpe", {}).get(r) for r in ("bull", "bear", "sideways")}}
+                      for c in gen0]).sort_values("devx_fitness", ascending=False).to_csv(self.out / "theories.csv", index=False)
+
     # ---- reporting ---------------------------------------------------------------------
     def save(self, final: dict[str, Any]) -> None:
         stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -429,3 +564,38 @@ def null_universe(universe: dict[str, pd.DataFrame], seed: int = 0) -> dict[str,
             fake[col] = df[col].to_numpy() * ratio
         out[sym] = fake
     return out
+
+
+def block_bootstrap_universe(universe: dict[str, pd.DataFrame], funding: dict[str, np.ndarray] | None = None,
+                             block: int = 42, seed: int = 0) -> tuple[dict[str, pd.DataFrame], dict[str, np.ndarray]]:
+    """Null data with NO predictability but realistic structure: whole blocks of bars are
+    resampled jointly for all assets (keeping cross-asset correlation and volatility
+    clustering within blocks); returns are demeaned so there is no drift to harvest either.
+    Each asset keeps its own availability window; funding is resampled with the same blocks."""
+    rng = np.random.default_rng(seed)
+    index = sorted(set().union(*[df.index for df in universe.values()]))
+    idx = pd.DatetimeIndex(index)
+    logret = pd.DataFrame({s: np.log(df["close"]).diff().reindex(idx) for s, df in universe.items()})
+    logret = logret - logret.mean()
+    common = logret.dropna().index
+    pool = logret.index.get_indexer(common)
+    n = len(idx)
+    starts = rng.choice(pool[: max(1, len(pool) - block)], size=n // block + 2)
+    order = np.concatenate([np.arange(s0, s0 + block) for s0 in starts])[:n]
+    order = np.clip(order, 0, n - 1)
+    out, fund = {}, {}
+    for sym, df in universe.items():
+        r = logret[sym].to_numpy()[order]
+        r = pd.Series(r, index=idx).reindex(df.index).fillna(0.0).to_numpy().copy()
+        r[0] = 0.0
+        r[1:] -= r[1:].mean()  # exactly zero drift after resampling
+        close = df["close"].iloc[0] * np.exp(np.cumsum(r))
+        ratio = close / df["close"].to_numpy()
+        fake = df.copy()
+        for col in ("open", "high", "low", "close"):
+            fake[col] = df[col].to_numpy() * ratio
+        out[sym] = fake
+        if funding and sym in funding:
+            f_all = pd.Series(funding[sym], index=df.index).reindex(idx).to_numpy()[order]
+            fund[sym] = pd.Series(f_all, index=idx).reindex(df.index).to_numpy()
+    return out, fund
