@@ -1,0 +1,61 @@
+{
+ "corr": {
+  "xs_low_vol": {
+   "xs_low_vol": 1.0,
+   "xs_bab": 0.93,
+   "xs_max": 0.94,
+   "xs_momentum": 0.76,
+   "systeem (alle 70)": 0.43,
+   "BTC": 0.76
+  },
+  "xs_bab": {
+   "xs_low_vol": 0.93,
+   "xs_bab": 1.0,
+   "xs_max": 0.9,
+   "xs_momentum": 0.75,
+   "systeem (alle 70)": 0.39,
+   "BTC": 0.74
+  },
+  "xs_max": {
+   "xs_low_vol": 0.94,
+   "xs_bab": 0.9,
+   "xs_max": 1.0,
+   "xs_momentum": 0.75,
+   "systeem (alle 70)": 0.4,
+   "BTC": 0.73
+  },
+  "xs_momentum": {
+   "xs_low_vol": 0.76,
+   "xs_bab": 0.75,
+   "xs_max": 0.75,
+   "xs_momentum": 1.0,
+   "systeem (alle 70)": 0.32,
+   "BTC": 0.66
+  },
+  "systeem (alle 70)": {
+   "xs_low_vol": 0.43,
+   "xs_bab": 0.39,
+   "xs_max": 0.4,
+   "xs_momentum": 0.32,
+   "systeem (alle 70)": 1.0,
+   "BTC": 0.42
+  },
+  "BTC": {
+   "xs_low_vol": 0.76,
+   "xs_bab": 0.74,
+   "xs_max": 0.73,
+   "xs_momentum": 0.66,
+   "systeem (alle 70)": 0.42,
+   "BTC": 1.0
+  }
+ },
+ "sharpe": {
+  "xs_low_vol": 0.6959691520367502,
+  "xs_bab": 0.7808151855424457,
+  "xs_max": 0.581914478743963,
+  "xs_momentum": 0.25718355824179356,
+  "systeem (alle 70)": 1.2228945078652274,
+  "BTC": 0.4332175347650314
+ },
+ "sharpe_50_50_system_lowvol_riskparity": 1.1355652638088642
+}

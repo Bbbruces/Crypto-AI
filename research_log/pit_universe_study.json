@@ -1,0 +1,266 @@
+{
+ "config": {
+  "pit": {
+   "top_n": 30,
+   "min_dollar_volume": 1000000.0,
+   "volume_window": 30,
+   "min_history_days": 60,
+   "delist_haircut": 0.1
+  },
+  "portfolio": {
+   "rebalance": 30,
+   "top_k": 5,
+   "inv_vol": 0,
+   "market_ma": 0
+  },
+  "daily_params": {
+   "xs_momentum": {
+    "lookback": 28,
+    "skip": 1
+   },
+   "xs_reversal": {
+    "lookback": 7
+   },
+   "xs_low_vol": {
+    "lookback": 90
+   },
+   "xs_bab": {
+    "lookback": 90
+   },
+   "xs_max": {
+    "lookback": 30
+   },
+   "xs_skew": {
+    "lookback": 90
+   },
+   "xs_illiquidity": {
+    "lookback": 30
+   },
+   "xs_attention": {
+    "short": 7,
+    "long": 90
+   },
+   "xs_sharpe_mom": {
+    "lookback": 90
+   },
+   "xs_frog": {
+    "lookback": 90
+   },
+   "xs_52w_high": {
+    "lookback": 365
+   },
+   "xs_residual_mom": {
+    "lookback": 90
+   },
+   "xs_rel_strength": {
+    "ma": 100
+   }
+  },
+  "period": [
+   "2018-01-01",
+   "2023-01-01"
+  ]
+ },
+ "universe": {
+  "pit": {
+   "tokens_loaded": 356,
+   "ever_member": 120,
+   "members_delisted_in_period": 10,
+   "examples_delisted": [
+    "ANC",
+    "BCC",
+    "BCHABC",
+    "BCHSV",
+    "BTT",
+    "ERD",
+    "FTT",
+    "LEND",
+    "MITH",
+    "SRM"
+   ],
+   "median_members": 30.0
+  },
+  "survivors": {
+   "tokens_loaded": 189,
+   "ever_member": 100,
+   "members_delisted_in_period": 2,
+   "examples_delisted": [
+    "CVC",
+    "FTT"
+   ],
+   "median_members": 30.0
+  }
+ },
+ "pit": {
+  "xs_momentum": {
+   "sharpe": 0.25718355824179356,
+   "total_return": 0.16084965548040997,
+   "max_drawdown": 0.5762482854560118,
+   "avg_exposure": 0.3210183636563072
+  },
+  "xs_reversal": {
+   "sharpe": 0.13412985448670856,
+   "total_return": -0.05010259552426055,
+   "max_drawdown": 0.5022459583565115,
+   "avg_exposure": 0.30927467787173063
+  },
+  "xs_low_vol": {
+   "sharpe": 0.6959691520367502,
+   "total_return": 1.7965062467582227,
+   "max_drawdown": 0.5232499499373953,
+   "avg_exposure": 0.48007570942967864
+  },
+  "xs_bab": {
+   "sharpe": 0.7808151855424457,
+   "total_return": 2.0596522831973023,
+   "max_drawdown": 0.5378360555572037,
+   "avg_exposure": 0.4238906460921365
+  },
+  "xs_max": {
+   "sharpe": 0.581914478743963,
+   "total_return": 1.124828540935574,
+   "max_drawdown": 0.5251121774599287,
+   "avg_exposure": 0.4191766562794304
+  },
+  "xs_skew": {
+   "sharpe": 0.20500670814617855,
+   "total_return": 0.030511796977372496,
+   "max_drawdown": 0.5392321652086932,
+   "avg_exposure": 0.3790436270529423
+  },
+  "xs_illiquidity": {
+   "sharpe": 0.24047594605048755,
+   "total_return": 0.11597742512362852,
+   "max_drawdown": 0.5139823697229993,
+   "avg_exposure": 0.39894935362421335
+  },
+  "xs_attention": {
+   "sharpe": 0.2245669066710806,
+   "total_return": 0.09004673545707931,
+   "max_drawdown": 0.5338308017033946,
+   "avg_exposure": 0.33362511865187633
+  },
+  "xs_sharpe_mom": {
+   "sharpe": 0.37946948394303215,
+   "total_return": 0.40627406175567926,
+   "max_drawdown": 0.43939141321251163,
+   "avg_exposure": 0.2964728033820181
+  },
+  "xs_frog": {
+   "sharpe": 0.31153688996548656,
+   "total_return": 0.2720206938333032,
+   "max_drawdown": 0.4506629107667073,
+   "avg_exposure": 0.28980491047817686
+  },
+  "xs_52w_high": {
+   "sharpe": 0.4343860869745139,
+   "total_return": 0.5669052873608356,
+   "max_drawdown": 0.5339359208183638,
+   "avg_exposure": 0.3604536820574347
+  },
+  "xs_residual_mom": {
+   "sharpe": 0.4615791067332575,
+   "total_return": 0.6137410347468735,
+   "max_drawdown": 0.4411620793835621,
+   "avg_exposure": 0.3145566115218239
+  },
+  "xs_rel_strength": {
+   "sharpe": 0.3848986444529172,
+   "total_return": 0.421934684944562,
+   "max_drawdown": 0.4405498511447037,
+   "avg_exposure": 0.29953543316251013
+  },
+  "_equal_weight_universe": {
+   "sharpe": 0.4483686798109314,
+   "total_return": 0.22603358992845934,
+   "max_drawdown": 0.8348942336917554,
+   "avg_exposure": 0.5483927957495943
+  }
+ },
+ "survivors": {
+  "xs_momentum": {
+   "sharpe": 0.12236698012386804,
+   "total_return": -0.062400902479208376,
+   "max_drawdown": 0.5995510482408444,
+   "avg_exposure": 0.31442941260227375
+  },
+  "xs_reversal": {
+   "sharpe": 0.124615319177263,
+   "total_return": -0.06682710423809324,
+   "max_drawdown": 0.5597125130292959,
+   "avg_exposure": 0.30302479055865816
+  },
+  "xs_low_vol": {
+   "sharpe": 0.6987309905072744,
+   "total_return": 1.8172850361694692,
+   "max_drawdown": 0.45660311818488164,
+   "avg_exposure": 0.46437009219700287
+  },
+  "xs_bab": {
+   "sharpe": 0.7336111916782309,
+   "total_return": 1.783829139196535,
+   "max_drawdown": 0.4818644968752196,
+   "avg_exposure": 0.4159769404657099
+  },
+  "xs_max": {
+   "sharpe": 0.5719679335682786,
+   "total_return": 1.081379058771387,
+   "max_drawdown": 0.531291878393315,
+   "avg_exposure": 0.40775789682006347
+  },
+  "xs_skew": {
+   "sharpe": 0.23838444295556774,
+   "total_return": 0.09094435629251185,
+   "max_drawdown": 0.6085418955403563,
+   "avg_exposure": 0.3733111805780961
+  },
+  "xs_illiquidity": {
+   "sharpe": 0.23602998157118898,
+   "total_return": 0.10793987277055916,
+   "max_drawdown": 0.48644599835973557,
+   "avg_exposure": 0.3832860040874694
+  },
+  "xs_attention": {
+   "sharpe": -0.019892321684603254,
+   "total_return": -0.2686613441234723,
+   "max_drawdown": 0.6174419067059649,
+   "avg_exposure": 0.32519757104171676
+  },
+  "xs_sharpe_mom": {
+   "sharpe": 0.23841737846354988,
+   "total_return": 0.14216735360845467,
+   "max_drawdown": 0.42468585377487367,
+   "avg_exposure": 0.2942374931993391
+  },
+  "xs_frog": {
+   "sharpe": 0.29779025698407474,
+   "total_return": 0.2472253623726861,
+   "max_drawdown": 0.37672472057851547,
+   "avg_exposure": 0.2882803752360494
+  },
+  "xs_52w_high": {
+   "sharpe": 0.6087590367842316,
+   "total_return": 1.0789250283521392,
+   "max_drawdown": 0.5346070218285663,
+   "avg_exposure": 0.33066198514342704
+  },
+  "xs_residual_mom": {
+   "sharpe": 0.4798074732456936,
+   "total_return": 0.6422119750143518,
+   "max_drawdown": 0.40244175634002655,
+   "avg_exposure": 0.29943692820090606
+  },
+  "xs_rel_strength": {
+   "sharpe": 0.44033056239371005,
+   "total_return": 0.5444643793518116,
+   "max_drawdown": 0.4602984283611842,
+   "avg_exposure": 0.2972040014552396
+  },
+  "_equal_weight_universe": {
+   "sharpe": 0.5161060744955522,
+   "total_return": 0.5691115886866818,
+   "max_drawdown": 0.902446509833553,
+   "avg_exposure": 0.5657174151150055
+  }
+ }
+}

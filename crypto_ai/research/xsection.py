@@ -248,12 +248,20 @@ def combined_score(factors: list[XSFactor], panel: Panel) -> pd.DataFrame:
 
 def simulate_xs(score: pd.DataFrame, panel: Panel, port: dict[str, Any], bars_per_year: int,
                 target_vol: float = 0.40, cost_bps: float = 15.0, max_gross: float = 1.0,
-                min_trade: float = 0.02) -> tuple[pd.Series, pd.Series]:
+                min_trade: float = 0.02, tradable: pd.DataFrame | None = None,
+                delist_haircut: float | None = None) -> tuple[pd.Series, pd.Series]:
     """Long-only top-k portfolio with drifting weights, rebalanced every `rebalance` bars.
-    Returns (net return series, gross exposure series)."""
+    Returns (net return series, gross exposure series).
+
+    Point-in-time options (Q6, off by default so frozen candidates are unchanged):
+    ``tradable`` (time x token bool) restricts selection to the universe at t; with
+    ``delist_haircut`` a held token whose price disappears (delisting / gap) is force-sold at its
+    last close minus the haircut, instead of being carried at a stale price."""
     close = panel.close
     simple = close.pct_change().to_numpy()
     sc = score.reindex_like(close).to_numpy()
+    if tradable is not None:
+        sc = np.where(tradable.reindex_like(close).fillna(False).to_numpy(dtype=bool), sc, np.nan)
     vol = panel.logret.rolling(72, min_periods=24).std().to_numpy() * math.sqrt(bars_per_year)
     T, N = close.shape
     use_filter = port["market_ma"] >= 20
@@ -267,11 +275,17 @@ def simulate_xs(score: pd.DataFrame, panel: Panel, port: dict[str, Any], bars_pe
     cost = cost_bps / 1e4
     for t in range(T):
         if t > 0:
+            if delist_haircut is not None:
+                gone = (w > 0) & np.isnan(simple[t])
+                if gone.any():  # forced exit at the last close minus the haircut, plus costs
+                    rets[t] -= float(w[gone].sum()) * (delist_haircut + cost_bps / 1e4)
+                    w = np.where(gone, 0.0, w)
             r = np.nan_to_num(simple[t])
             port_r = float(np.dot(w, r))
-            rets[t] = port_r
+            rets[t] += port_r
             grown = w * (1 + r)
-            w = grown / (1 + port_r) if (1 + port_r) > 0 else grown
+            total = 1 + rets[t]   # includes a forced-exit loss, if any (else equal to 1 + port_r)
+            w = grown / total if total > 0 else grown
         if t % reb == 0:
             s = sc[t]
             valid = ~np.isnan(s) & ~np.isnan(vol[t]) & ~np.isnan(simple[t])
