@@ -124,7 +124,50 @@
     "spec_sha256": "f77b10a5a6b2e8e43ec0da65d9e1ba00d55757b4c1a4d31dd72e5dc94b7757fb",
     "registered_at": "2026-11-28T13:22:38+00:00",
     "code_commit_at_registration": "15133d99c8f0648803a11e93969b663e87771864",
-    "evaluated_at": null,
-    "result": null
+    "evaluated_at": "2026-11-28T13:24:07+00:00",
+    "result": {
+      "system": {
+        "return": 0.01817069186682585,
+        "cagr": 0.012844442464894579,
+        "sharpe": 0.1613697928546296,
+        "sortino": 0.15069494999206653,
+        "max_drawdown": 0.11874423278794488,
+        "calmar": 0.10816897935441096,
+        "bars": 3090
+      },
+      "buy_and_hold": {
+        "return": 0.140510687351866,
+        "cagr": 0.09766161661957717,
+        "sharpe": 0.46050028721191677,
+        "sortino": 0.6152784302682356,
+        "max_drawdown": 0.5154468148465905,
+        "calmar": 0.18946982269866902,
+        "bars": 3090
+      },
+      "diagnostic_without_stops": {
+        "return": 0.01817069186682585,
+        "cagr": 0.012844442464894579,
+        "sharpe": 0.1613697928546296,
+        "sortino": 0.15069494999206653,
+        "max_drawdown": 0.11874423278794488,
+        "calmar": 0.10816897935441096,
+        "bars": 3090
+      },
+      "trades": 226,
+      "fees_paid": 347.0008238379391,
+      "p_value_mean_return": 0.42399598312557396,
+      "cumulative_trials": 4375,
+      "period": [
+        "2024-06-30 20:00:00+00:00",
+        "2025-11-27 20:00:00+00:00"
+      ],
+      "checks": {
+        "net_return_positive": true,
+        "sharpe_above_threshold": false,
+        "max_drawdown_below_limit": true,
+        "calmar_at_least_buy_and_hold": false
+      },
+      "passed": false
+    }
   }
 ]

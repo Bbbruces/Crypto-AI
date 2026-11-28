@@ -41,3 +41,13 @@ start = "2024-07-01"
 end = "2025-11-28"
 purpose = "afgesloten; alleen één onafhankelijke eindevaluatie per vooraf geregistreerde kandidaat"
 status = "locked"
+
+[[burned]]
+start = "2024-07-01"
+end = "2025-11-28"
+reason = "Final holdout geëvalueerd (alle 70 gelijk (spot)), 28-11-2026: niet meer onafhankelijk"
+
+[[seen]]
+start = "2024-07-01"
+end = "2025-11-28"
+reason = "Final holdout geëvalueerd (alle 70 gelijk (spot))"
