@@ -1,0 +1,100 @@
+{
+  "SRM (Serum, FTX)": {
+    "symbol": "SRM",
+    "liquidity_now_usd": 88662,
+    "price_now": 0.003407764382992084,
+    "daily_bars": 1815,
+    "first": "2021-12-10",
+    "last": "2026-11-28",
+    "bars_with_volume": 1815,
+    "peak": [
+      "2021-12-25",
+      4.1055
+    ],
+    "drawdown_from_peak": -0.999
+  },
+  "MNGO (Mango, exploit 2022)": {
+    "symbol": "MNGO",
+    "liquidity_now_usd": 51888,
+    "price_now": 0.031284125309688965,
+    "daily_bars": 1815,
+    "first": "2021-12-10",
+    "last": "2026-11-28",
+    "bars_with_volume": 1810,
+    "peak": [
+      "2021-12-25",
+      0.2854
+    ],
+    "drawdown_from_peak": -0.89
+  },
+  "COPE": {
+    "symbol": "COPE",
+    "liquidity_now_usd": 20602,
+    "price_now": 0.001839824438784546,
+    "daily_bars": 1815,
+    "first": "2021-12-10",
+    "last": "2026-11-28",
+    "bars_with_volume": 1814,
+    "peak": [
+      "2021-12-27",
+      0.888
+    ],
+    "drawdown_from_peak": -0.998
+  },
+  "SLIM (Solanium)": {
+    "symbol": "SLIM",
+    "liquidity_now_usd": 243493,
+    "price_now": 0.0028352677284085104,
+    "daily_bars": 1815,
+    "first": "2021-12-10",
+    "last": "2026-11-28",
+    "bars_with_volume": 1815,
+    "peak": [
+      "2021-12-12",
+      2.8402
+    ],
+    "drawdown_from_peak": -0.999
+  },
+  "STEP (Step Finance)": {
+    "symbol": "STEP",
+    "liquidity_now_usd": 27457,
+    "price_now": 0.00011104978936410403,
+    "daily_bars": 1815,
+    "first": "2021-12-10",
+    "last": "2026-11-28",
+    "bars_with_volume": 1815,
+    "peak": [
+      "2021-12-26",
+      0.4036
+    ],
+    "drawdown_from_peak": -1.0
+  },
+  "SBR (Saber)": {
+    "symbol": "SBR",
+    "liquidity_now_usd": 6350,
+    "price_now": 3.3204129151764474e-05,
+    "daily_bars": 1815,
+    "first": "2021-12-10",
+    "last": "2026-11-28",
+    "bars_with_volume": 1815,
+    "peak": [
+      "2022-01-01",
+      0.1384
+    ],
+    "drawdown_from_peak": -1.0
+  },
+  "SAMO (controle, bestaat nog)": {
+    "symbol": "SAMO",
+    "liquidity_now_usd": 160083,
+    "price_now": 0.00026678888212183457,
+    "daily_bars": 1815,
+    "first": "2021-12-10",
+    "last": "2026-11-28",
+    "bars_with_volume": 1815,
+    "peak": [
+      "2021-12-24",
+      0.0443
+    ],
+    "drawdown_from_peak": -0.994
+  }
+}

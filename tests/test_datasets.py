@@ -32,3 +32,8 @@ def test_holdout_guard():
     assert_not_holdout("2018-01-01", "2023-01-01")
     with pytest.raises(PermissionError):
         assert_not_holdout("2024-01-01", "2024-12-31")
+
+
+def test_splits_are_locked():
+    from crypto_ai.research.datasets import splits
+    assert {s.status for s in splits().values()} == {"locked"}
