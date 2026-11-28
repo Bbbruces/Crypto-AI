@@ -250,6 +250,36 @@ def cmd_analyze_agents(args) -> None:
     print(f"\nrapport: {path}")
 
 
+def cmd_holdout(args) -> None:
+    import json as _json
+
+    from .research import holdout as H
+
+    if args.action == "register":
+        spec = _json.loads(Path(args.file).read_text())
+        row = H.register(args.name, spec)
+        print(f"pre-registered {args.name!r}\n  sha256 {row['spec_sha256']}\n  code {row['code_commit_at_registration']}"
+              f"\n  at {row['registered_at']}\nCommit research_log/holdout_registry.json before evaluating.")
+        return
+    if args.action == "show":
+        for r in H._load():
+            print(f"{r['name']}: registered {r['registered_at']}, evaluated {r['evaluated_at'] or '—'}"
+                  + (f", passed {r['result']['passed']}" if r["result"] else ""))
+        return
+    res = H.evaluate(args.name)
+    f = lambda m: (f"rend {m['return']:+7.1%} | CAGR {m['cagr']:+6.1%} | Sharpe {m['sharpe']:+5.2f} | "
+                   f"Sortino {m['sortino']:+5.2f} | Calmar {m['calmar']:+5.2f} | maxDD {m['max_drawdown']:5.1%}")
+    print(f"FINAL HOLDOUT {res['period'][0][:10]} → {res['period'][1][:10]}  ({args.name})")
+    print(f"  systeem          {f(res['system'])} | trades {res['trades']} | fees ${res['fees_paid']:,.0f}")
+    print(f"  buy & hold       {f(res['buy_and_hold'])}")
+    print(f"  (zonder stops)   {f(res['diagnostic_without_stops'])}")
+    print(f"  p-waarde gemiddeld rendement {res['p_value_mean_return']:.3f} | cumulatieve pogingen {res['cumulative_trials']}")
+    for k, v in res["checks"].items():
+        print(f"  [{'x' if v else ' '}] {k}")
+    print("  => GESLAAGD" if res["passed"] else "  => NIET GESLAAGD")
+    print("De holdout is nu als verbrand gemarkeerd in config/datasets.toml.")
+
+
 def cmd_tournament(args) -> None:
     from .config import bars_per_year
     from .research.simulate import SimConfig
@@ -576,6 +606,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--out", default="runs")
     p.set_defaults(func=cmd_analyze_agents)
+
+    p = sub.add_parser("holdout", help="final holdout: pre-register, evaluate once")
+    p.add_argument("action", choices=["register", "evaluate", "show"])
+    p.add_argument("--name")
+    p.add_argument("--file")
+    p.set_defaults(func=cmd_holdout)
 
     p = sub.add_parser("xs-tournament", help="evolve cross-sectional (token ranking) strategies")
     p.add_argument("--config")
