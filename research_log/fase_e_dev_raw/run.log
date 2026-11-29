@@ -1,0 +1,6 @@
+{'E1': False, 'E2': False, 'E3': False, 'E4': False, 'E5': False}
+['E1: 5 days with stale valuation (data outage / gap)', 'E2: 5 days with stale valuation (data outage / gap)', 'E3: 5 days with stale valuation (data outage / gap)', 'E4: 22 liquidations in the primary configuration', 'E5: 9 liquidations in the primary configuration', 'cell E4|cost1|mm0.025: 22 liquidations', 'cell E4|cost1|mm0.05: 22 liquidations', 'cell E4|cost2|mm0.025: 20 liquidations', 'cell E4|cost2|mm0.05: 19 liquidations', 'cell E5|cost1|mm0.025: 9 liquidations', 'cell E5|cost1|mm0.05: 12 liquidations', 'cell E5|cost2|mm0.025: 8 liquidations', 'cell E5|cost2|mm0.05: 10 liquidations']
+
+real	5m29.148s
+user	20m35.862s
+sys	0m14.255s
