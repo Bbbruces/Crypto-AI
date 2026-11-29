@@ -23,6 +23,13 @@
   spec.
 - **Volledige configuratie:** `forward/league.json` → `config_snapshot`.
 
+**Afwijking van de onderzoekswaarde (bewust, vooraf afgesproken):** de target vol is **0,25**. De
+risicogelijke waarde die in het onderzoek op development werd berekend, was **0,2454**
+(0,40 × blootstelling van alle 70 / blootstelling van het model). De gebruiker heeft vóór de
+registratie de afgeronde waarde 0,25 vastgesteld. Het verschil is +1,9% risicobudget. In de
+league worden altijd de **werkelijke** gerealiseerde volatiliteit en exposure gerapporteerd; de
+naar volatiliteit genormaliseerde maat is alleen een analytische vergelijkingsmaatstaf.
+
 **Herkomst:** het ensemble-onderzoek (`ensemble_onderzoek.md`), model M8 (gediversifieerde greedy
 selectie op development). Op validation is dit model gezien (Sharpe 1,56 bij target vol 0,40; 1,82
 risicogelijk). Daarom de vermelding "na onderzoek toegevoegd".
