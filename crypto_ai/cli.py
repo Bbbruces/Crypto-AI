@@ -452,6 +452,14 @@ def cmd_league(args) -> None:
         register(Entry(args.name, "engine", spec, [], "4h", last, args.note or "", engine_version=ENGINE_V2))
         print(f"registered {args.name!r} (engine v2, {len(strategies)} agents, {market}); forward from {last}")
         return
+    if args.action == "add-spec":
+        from .research.league import register_engine
+        if not (args.file and args.name):
+            raise SystemExit("usage: crypto-ai league add-spec --file spec.json --name NAME [--benchmark NAME] [--note ...]")
+        e = register_engine(args.name, _json.loads(Path(args.file).read_text()), args.note or "", args.benchmark or "")
+        print(f"registered {e.name!r}: forward from {e.registered_at}\n  code {e.code_hash}\n  spec {e.spec_hash}"
+              f"\n  benchmark {e.benchmark or '-'}")
+        return
     if args.action == "add-benchmarks":
         from .research.engines import LATEST
         universe = load_universe(tokens, tf, min_bars=1, max_age_s=900)
@@ -675,7 +683,8 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_xs_tournament)
 
     p = sub.add_parser("league", help="forward league: score frozen candidates on new data only")
-    p.add_argument("action", choices=["add", "add-benchmarks", "add-engine", "add-binance-benchmarks", "update", "show"])
+    p.add_argument("action", choices=["add", "add-benchmarks", "add-engine", "add-binance-benchmarks", "add-spec",
+                                          "update", "show"])
     p.add_argument("--symbols", help="Binance symbols for add-engine (default BTCUSDT,ETHUSDT,SOLUSDT)")
     p.add_argument("--short", action="store_true", help="add-engine: long/short on perps")
     p.add_argument("--leverage", type=float, default=1.0)
@@ -687,6 +696,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--note")
     p.add_argument("--tokens", help="token universe frozen with the entry")
     p.add_argument("--notify", action="store_true", help="post the leaderboard to Discord")
+    p.add_argument("--benchmark", help="add-spec: registered entry compared over the same candles")
     p.add_argument("--config")
     p.set_defaults(func=cmd_league)
 

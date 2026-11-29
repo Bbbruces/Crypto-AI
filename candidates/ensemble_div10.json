@@ -1,0 +1,61 @@
+{
+ "strategies": [
+  "keltner_breakout",
+  "turn_of_month",
+  "momentum",
+  "high_proximity",
+  "gains_overhang",
+  "breakout",
+  "squeeze",
+  "bollinger_breakout",
+  "entropy",
+  "abs_momentum"
+ ],
+ "weighting": "ensemble",
+ "symbols": [
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT"
+ ],
+ "perps": false,
+ "leverage": 1.0,
+ "target_vol": 0.25,
+ "initial_cash": 10000.0,
+ "config": {
+  "portfolio": {
+   "ensemble": {
+    "method": "mean",
+    "members": [
+     "keltner_breakout",
+     "turn_of_month",
+     "momentum",
+     "high_proximity",
+     "gains_overhang",
+     "breakout",
+     "squeeze",
+     "bollinger_breakout",
+     "entropy",
+     "abs_momentum"
+    ],
+    "member_weights": {},
+    "trim": 0.2,
+    "clusters": {
+     "keltner_breakout": 2,
+     "turn_of_month": 22,
+     "momentum": 4,
+     "high_proximity": 11,
+     "gains_overhang": 0,
+     "breakout": 4,
+     "squeeze": 20,
+     "bollinger_breakout": 2,
+     "entropy": 10,
+     "abs_momentum": 0
+    },
+    "cluster_weights": {},
+    "quality_halflife": 168,
+    "quality_min_obs": 500,
+    "on_missing": "zero"
+   }
+  }
+ }
+}
