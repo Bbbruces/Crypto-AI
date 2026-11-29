@@ -488,6 +488,18 @@ def cmd_league(args) -> None:
     for i, r in table.iterrows():
         print(f"{i + 1:<3}{r['name'][:33]:<34}{str(r['since'])[:16]:<18}{r['days']:>6.1f}{r['return']:>+11.2%}"
               f"{r['sharpe']:>+8.2f}{r['max_dd']:>8.1%}{r['exposure']:>6.0%}{r['p_value']:>7.3f}")
+    bench_rows = table[table["benchmark"].astype(str).str.len() > 0]
+    for _, r in bench_rows.iterrows():
+        print(f"\n{r['name']} tegenover {r['benchmark']} — dezelfde candles vanaf {str(r['since'])[:16]} ({r['bars']} bars)")
+        print("  WERKELIJK  kandidaat: CAGR {:+.2%}  Sharpe {:+.2f}  maxDD {:.1%}  vol {:.1%}  expo {:.0%}  turnover {}  kosten ${:,.2f}".format(
+            r["cagr"], r["sharpe"], r["max_dd"], r["realized_vol"], r["exposure"],
+            "-" if r["turnover_per_year"] != r["turnover_per_year"] else f"{r['turnover_per_year']:.1f}x/jr", r["costs"]))
+        print("             benchmark: rendement {:+.2%}  Sharpe {:+.2f}  maxDD {:.1%}  vol {:.1%}".format(
+            r["bench_return"], r["bench_sharpe"], r["bench_max_dd"], r["bench_realized_vol"]))
+        print("  VERGELIJKINGSMAAT (geen werkelijk resultaat; kandidaat geschaald naar de vol van de benchmark): "
+              "rendement {}  maxDD {}".format(
+                  "-" if r["volnorm_return"] != r["volnorm_return"] else f"{r['volnorm_return']:+.2%}",
+                  "-" if r["volnorm_max_dd"] != r["volnorm_max_dd"] else f"{r['volnorm_max_dd']:.1%}"))
     days = table["days"].max()
     print(f"\nNodig voor significantie bij een echte Sharpe van 1,5: ~{required_days(1.5):.0f} dagen; "
           f"bij 3: ~{required_days(3):.0f} dagen. Nu: {days:.0f} dagen.")

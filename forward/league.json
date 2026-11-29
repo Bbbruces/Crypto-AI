@@ -1167,5 +1167,238 @@
     "note": "toegevoegd na holdout-diagnose 28-11-2026; alleen forward telt, holdout is geen bewijs",
     "engine_version": 2,
     "created": "2026-11-28T14:36:27+00:00"
+  },
+  {
+    "name": "BIN ensemble gediversifieerd (10)",
+    "kind": "engine",
+    "spec": {
+      "strategies": [
+        "keltner_breakout",
+        "turn_of_month",
+        "momentum",
+        "high_proximity",
+        "gains_overhang",
+        "breakout",
+        "squeeze",
+        "bollinger_breakout",
+        "entropy",
+        "abs_momentum"
+      ],
+      "weighting": "ensemble",
+      "symbols": [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT"
+      ],
+      "perps": false,
+      "leverage": 1.0,
+      "target_vol": 0.25,
+      "initial_cash": 10000.0,
+      "config": {
+        "portfolio": {
+          "ensemble": {
+            "method": "mean",
+            "members": [
+              "keltner_breakout",
+              "turn_of_month",
+              "momentum",
+              "high_proximity",
+              "gains_overhang",
+              "breakout",
+              "squeeze",
+              "bollinger_breakout",
+              "entropy",
+              "abs_momentum"
+            ],
+            "member_weights": {},
+            "trim": 0.2,
+            "clusters": {
+              "keltner_breakout": 2,
+              "turn_of_month": 22,
+              "momentum": 4,
+              "high_proximity": 11,
+              "gains_overhang": 0,
+              "breakout": 4,
+              "squeeze": 20,
+              "bollinger_breakout": 2,
+              "entropy": 10,
+              "abs_momentum": 0
+            },
+            "cluster_weights": {},
+            "quality_halflife": 168,
+            "quality_min_obs": 500,
+            "on_missing": "zero"
+          }
+        }
+      }
+    },
+    "tokens": [],
+    "timeframe": "4h",
+    "registered_at": "2026-11-28 20:00:00+00:00",
+    "note": "na ensemble-onderzoek toegevoegd (29-11-2026); validation gezien. 10 leden, mean, target vol 0,25 (vooraf vastgesteld; exacte risicogelijke waarde in het onderzoek 0,2454). Geen wijzigingen tijdens de forward-test.",
+    "engine_version": 2,
+    "created": "2026-11-29T09:21:42+00:00",
+    "code_hash": "c5aa5a7ec3d21fc3343c5ab687f863dd3ab8d9879c49f7f60f7e8f4515d99ac3",
+    "spec_hash": "8e02e51a00ac6205bb6c61e64c4c513712fb651b7607aa2193b74f4ce34bc420",
+    "config_snapshot": {
+      "market": {
+        "exchange": "",
+        "symbol": "SOL/USDC",
+        "timeframe": "4h",
+        "source": "geckoterminal",
+        "network": "solana",
+        "pool": "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE",
+        "csv_path": "",
+        "bars": 20000
+      },
+      "strategies": {
+        "enabled": [
+          "keltner_breakout",
+          "turn_of_month",
+          "momentum",
+          "high_proximity",
+          "gains_overhang",
+          "breakout",
+          "squeeze",
+          "bollinger_breakout",
+          "entropy",
+          "abs_momentum"
+        ],
+        "lookback_window": 300,
+        "champion_file": ""
+      },
+      "portfolio": {
+        "perf_halflife": 168,
+        "min_weight": 0.05,
+        "regime_tilt": 0.5,
+        "weighting": "ensemble",
+        "ensemble": {
+          "method": "mean",
+          "members": [
+            "keltner_breakout",
+            "turn_of_month",
+            "momentum",
+            "high_proximity",
+            "gains_overhang",
+            "breakout",
+            "squeeze",
+            "bollinger_breakout",
+            "entropy",
+            "abs_momentum"
+          ],
+          "member_weights": {},
+          "trim": 0.2,
+          "clusters": {
+            "keltner_breakout": 2,
+            "turn_of_month": 22,
+            "momentum": 4,
+            "high_proximity": 11,
+            "gains_overhang": 0,
+            "breakout": 4,
+            "squeeze": 20,
+            "bollinger_breakout": 2,
+            "entropy": 10,
+            "abs_momentum": 0
+          },
+          "cluster_weights": {},
+          "quality_halflife": 168,
+          "quality_min_obs": 500,
+          "on_missing": "zero"
+        }
+      },
+      "risk": {
+        "target_annual_vol": 0.25,
+        "max_leverage": 1.0,
+        "allow_short": false,
+        "max_drawdown": 0.15,
+        "cooldown_bars": 48,
+        "halt_drawdown": 0.25,
+        "rebalance_threshold": 0.15,
+        "high_vol_haircut": 0.5,
+        "gross_drift_tolerance": 0.02,
+        "band_mode": "absolute",
+        "band_k": 2.0,
+        "intrabar_stops": false,
+        "forced_exit_slippage_bps": 50.0
+      },
+      "execution": {
+        "mode": "paper",
+        "initial_cash": 1000.0,
+        "fee_bps": 10.0,
+        "slippage_bps": 5.0
+      },
+      "llm": {
+        "enabled": false,
+        "model": "claude-opus-5-5",
+        "effort": "medium",
+        "interval_bars": 24
+      },
+      "solana": {
+        "rpc_url": "https://api.mainnet-beta.solana.com",
+        "base_mint": "So11111111111111111111111111111111111111112",
+        "quote_mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "slippage_bps": 50,
+        "max_trade_usd": 100.0,
+        "max_position_usd": 1000.0,
+        "min_trade_usd": 5.0,
+        "max_price_impact_pct": 0.5,
+        "max_price_deviation_bps": 300.0,
+        "gas_reserve_sol": 0.05,
+        "max_priority_lamports": 1000000
+      },
+      "perps": {
+        "enabled": false,
+        "max_leverage": 5.0,
+        "leverage": 1.0,
+        "taker_fee_bps": 5.0,
+        "slippage_bps": 5.0,
+        "funding_rate_annual": 0.1,
+        "funding_mode": "pessimistic",
+        "maintenance_margin": 0.05,
+        "liquidation_fee": 0.01,
+        "min_liq_distance_vol": 3.0,
+        "venue": "generic",
+        "jupiter_borrow_rate_annual": 0.14,
+        "funding_files": {}
+      },
+      "notifications": {
+        "enabled": true,
+        "on_regime_change": true,
+        "summary_every_bars": 6,
+        "mention": ""
+      },
+      "_code_manifest": {
+        "crypto_ai/agents/__init__.py": "7ecdfa00d5ec5e4d3340e18560925ebceac7f8676fa69c5f2910a1aa5f1fe33d",
+        "crypto_ai/agents/base.py": "a60fd31adcaf23efc75692236df453ce2ec6dd72a5c1d136e962d417126a185d",
+        "crypto_ai/agents/execution_agent.py": "d797ae05d8c2fdf7345396ea1c0a643f9601775de66394dcfdb1ca0977e01fb2",
+        "crypto_ai/agents/llm_agent.py": "a2cc364acc560f6c841b0a7f2b9569c0616d98d892812525d1fc2930010dbdcf",
+        "crypto_ai/agents/notifier_agent.py": "2099f59cf4411d06f2bae2e62e513a09172b5ce2810f55ef31cdf497fc546b4b",
+        "crypto_ai/agents/portfolio_agent.py": "4cd8c5b15af05a34c6ad8b1425d9f2764386c3933eed85a96285c167db83c065",
+        "crypto_ai/agents/regime_agent.py": "dd92f74ccbb85d1b64f70d0d5f9e438493f4ee81d595802ee934c19c7a7d9c20",
+        "crypto_ai/agents/risk_agent.py": "9ee26a2da23eb80bb24a8f855b75c96e69547f54f06a9a122d241b3e53a085b9",
+        "crypto_ai/agents/signal_agent.py": "1f5ba1b2d75bb9e621f624277c40a784027f5330d3a10d30233964e124e5b7da",
+        "crypto_ai/config.py": "b24a5d6e542edc196bb9cb2fd00a2b8d72f6d41ca6b4f540ce6dbc3b341d9894",
+        "crypto_ai/core/__init__.py": "ffd34e73788d0cf8aa83a9d202d7d06ad1c4b097769960ee992210186460f1b0",
+        "crypto_ai/core/engine.py": "b92781e5ad3bc5eb6187b9e2d2dac73c7fba831ee7ea0869094c06e42c53b0ba",
+        "crypto_ai/core/ensemble.py": "b9a92490c4428c29fadbaa4d1da6e136ab748e432bd6ddce6158c83c51a314a1",
+        "crypto_ai/core/execution.py": "29136696cf40a78054462b0ad8350bc0f71d5ed16ddb46c846f2e769a58eca2a",
+        "crypto_ai/core/funding.py": "b67ac8505f15b4e32cfe542e81a28c2166cceea319fa0b10641215a1417ef30c",
+        "crypto_ai/core/hrp.py": "4b451f4a8af8799460cad70abc149679a26409d92b71614d37f4a492d97d670e",
+        "crypto_ai/core/leverage.py": "e0f9b1b30b9cab36fe3ed9a6bddc4a2f1378704abd7010097a131bb23942eb6e",
+        "crypto_ai/core/portfolio.py": "59ae87792b911d59d817af4d84533b0b696b878317c2b247630b6fb40f3f6d9e",
+        "crypto_ai/core/regime.py": "de9381b2b1826634810148402482c89eaf7f42e0fb83f6b166f5830cd048a9c2",
+        "crypto_ai/core/risk.py": "8e2276723bbb5698a0cb4d298d8998f1fe46f091563b1c96826182b9ddc30e30",
+        "crypto_ai/core/signals.py": "4f45af52d0072db5e23190601b781611e810b79dec93dd0b15c36dd4bfdca80f",
+        "crypto_ai/core/types.py": "ea9b4d635ccbf36485def14f39eeb7790171da1d35547ea7bfa408026f874732",
+        "crypto_ai/core/venue.py": "2d48cb5d12f1b84c9d9115b852e6f0b21f5a461269a596775ac27217f0c8b95a",
+        "crypto_ai/orchestrator.py": "780acc09d1ccfe578811aa057134f5e2d2e3032714d46d5fdffd61de8ba4bf2b",
+        "crypto_ai/research/league.py": "c4923720bdfed68d5d311d5bb123c227a19dfb1c7ec828f1211bd8ce413ce06a",
+        "crypto_ai/strategies/__init__.py": "349d6f073bff4d484545dfee95855ac1c5ed0a8da656627ab0a896d8111748c8",
+        "crypto_ai/strategies/base.py": "a1d20de9ea011a0e1657f34f07bacdacc992bdb4e03a343f708d546f40f3f488",
+        "crypto_ai/strategies/indicators.py": "2205ceccea8923587051f1b71a89d7e5ae7700dd707759b87304755824bfa88c",
+        "crypto_ai/strategies/library.py": "9478faadfed4765a166c2da155ba7514f6c22aea843b2eb785bc5cf98e7981b7"
+      }
+    },
+    "benchmark": "BIN alle 70 gelijk (spot)"
   }
 ]
