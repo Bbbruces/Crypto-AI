@@ -76,7 +76,8 @@ def trial(name: str, p: dict, period: str, cost_mult: float = 1.0, mm: float = 0
         d["stale_days"] = [str(x.date()) for x in res.index[res["data_outage"]]]
         d["liquidations"], d["min_dist_sigma"] = 0, float("inf")
         return res["ret"], d
-    cfg = CarryConfig(leverage=arg, mm=mm, buffer=(3.0, 6.0) if arg == 2.0 else None, cost_mult=cost_mult)
+    cfg = CarryConfig(leverage=arg, mm=mm, buffer=(3.0, 6.0) if arg == 2.0 else None, cost_mult=cost_mult,
+                      liq_formula="exact")                          # amendment 1
     res, eps = carry_e(p["close"], p["high"], p["spot_close"], p["funding"], p["members"], p["adv"], p["spot_adv"],
                        p["sigma"], start, cfg, schedule=schedule)
     res = res[(res.index >= start) & (res.index < end)]
@@ -142,8 +143,9 @@ def evaluate(name: str, r: pd.Series, diag: dict, period: str, sys_r: pd.Series,
             "3b_calendar": (sum(v > 0 for v in cal.values()) >= 2 and cal["2022"] > 0) if period == "development"
             else all(v > 0 for v in cal.values()),
             "4_independent": abs(corr) < 0.3 and (np.isnan(scorr) or abs(scorr) < 0.3),
-            "5_null_dsr": (p_holm is not None and p_holm < 0.05 and dsr is not None and dsr > 0.5) if period == "development" else True,
             "6_overlay_25": overlay_ok, "7_executable_proxy": exec_ok}
+    if period == "development":                      # amendment 2: null test + DSR reject ON DEVELOPMENT only
+        crit["5_null_dsr"] = p_holm is not None and p_holm < 0.05 and dsr is not None and dsr > 0.5
     ci = {k: S.block_bootstrap_ci(r, f) for k, f in (("sharpe_day", S.sharpe_day), ("sharpe_lo", lambda x: S.sharpe_lo(x)[0]),
                                                       ("total_return", lambda x: float(np.prod(1 + x) - 1)))}
     ci["sharpe_week"] = S.block_bootstrap_ci(S.weekly_returns(r), lambda w: float(w.mean() / w.std() * math.sqrt(52)) if w.std() > 0 else 0.0, block=3)
@@ -152,7 +154,8 @@ def evaluate(name: str, r: pd.Series, diag: dict, period: str, sys_r: pd.Series,
     return {"sharpe": ss, "sharpe_spread_sensitivity": S.sharpe_set(S.spread_blocks(r, blocks)) if blocks else None,
             "stale_valuation_days": [str(d.date()) for d in stale], "regime_sharpe_day": per_reg, "calendar_returns": cal,
             "corr_with_70": corr, "stress_corr": scorr, "overlay": {str(b): {"sharpe_day": S.sharpe_day(x), "max_dd": mdd(x)} for b, x in comb.items()},
-            "alle70": {"sharpe_day": S.sharpe_day(sys_r), "max_dd": mdd(sys_r)}, "p_holm": p_holm, "dsr": dsr,
+            "alle70": {"sharpe_day": S.sharpe_day(sys_r), "max_dd": mdd(sys_r)}, "p_holm": p_holm,
+            "dsr": dsr, "dsr_role": "criterion" if period == "development" else "informative only (amendment 2)",
             "ci_90": ci, "diagnostics": {k: v for k, v in diag.items() if k not in ("episodes", "stale_days")},
             "criteria": crit, "passed": all(crit.values())}
 
@@ -179,7 +182,7 @@ def development(workers: int = 4) -> dict:  # pragma: no cover - long run, start
     frozen = {e: {str(b): S.overlay_factors(sys_r, real[e][0].reindex(sys_r.index).fillna(0.0), b) for b in (0.10, 0.25, 0.50)}
               for e in PRIMARY}
     FROZEN.write_text(json.dumps({"computed_on": "development", "factors": frozen}, indent=1))
-    out = {"period": period, "p_values": hol, "trials": {}}
+    out = {"period": period, "p_values": hol, "trials": {}, "n_trials_total": n_total, "sharpe_var_cells": sv}
     for e in PRIMARY:
         cm = [S.sharpe_set(cells[c].reindex(sys_r.index).fillna(0.0))["sharpe_min"] for c in CELLS if c.startswith(e + "|")]
         out["trials"][e] = evaluate(e, real[e][0], real[e][1], period, sys_r, frozen[e], cm, hol[e]["p_holm"],
@@ -207,7 +210,12 @@ def validation(trials: list[str]) -> dict:  # pragma: no cover - only after user
         r, d = trial(e, p, period)
         cm = [S.sharpe_set(trial(SPEC_e, p, period, cost_mult=m, mm=mm)[0].reindex(sys_r.index).fillna(0.0))["sharpe_min"]
               for c, (SPEC_e, m, mm) in CELLS.items() if c.startswith(e + "|")]
-        out["trials"][e] = evaluate(e, r, d, period, sys_r, frozen[e], cm, None, None)
+        # amendment 2: no significance test on validation (no pre-registered validation null protocol);
+        # DSR is reported for information only, with the trial count and cell variance frozen on development
+        from .stats import deflated_sharpe
+        dsr_info = deflated_sharpe(r.reindex(sys_r.index).fillna(0.0).to_numpy(),
+                                   dev["n_trials_total"], dev["sharpe_var_cells"])
+        out["trials"][e] = evaluate(e, r, d, period, sys_r, frozen[e], cm, None, dsr_info)
         ledger[e] = pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds")
     LEDGER.write_text(json.dumps(ledger, indent=1))
     (LOG / "fase_e_resultaten_val.json").write_text(json.dumps(out, indent=1, default=str))

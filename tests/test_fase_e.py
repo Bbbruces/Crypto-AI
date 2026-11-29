@@ -142,6 +142,92 @@ def test_liquidation_price_formulas():
     assert liq_price(100, 1.0, 1.0, 0.025, "protocol") == pytest.approx(197.5)
     assert liq_price(100, 1.0, 1.0, 0.025, "exact") == pytest.approx(200 / 1.025)
     assert liq_price(100, 0.5, 1.0, 0.025, "exact") < liq_price(100, 0.5, 1.0, 0.025, "protocol")
+    assert CarryConfig().liq_formula == "exact" and liq_price(100, 1.0, 1.0, 0.025) == pytest.approx(200 / 1.025)
+
+
+@pytest.mark.parametrize("lev, mm, expected", [
+    (1.0, 0.025, 100 * 2.0 / 1.025),     # M/N = 1   -> 195.1220 (+95.1%)
+    (2.0, 0.025, 100 * 1.5 / 1.025),     # M/N = 1/2 -> 146.3415 (+46.3%)
+    (1.0, 0.05, 100 * 2.0 / 1.05),       # 190.4762
+    (2.0, 0.05, 100 * 1.5 / 1.05),       # 142.8571
+])
+def test_hand_calculation_exact_liquidation_1x_2x(lev, mm, expected):
+    """Amendment 1, by hand: margin equity at P_liq equals mm x notional at P_liq."""
+    n = 0.5 if lev == 1.0 else 2 / 3                     # slot = 1, n = slot / (1 + 1/lev)
+    M = n / lev
+    pl = liq_price(100.0, M, n, mm, "exact")
+    assert pl == pytest.approx(expected, rel=1e-12)
+    assert M + n * (1 - pl / 100) == pytest.approx(mm * n * pl / 100, rel=1e-12)   # E = mm x N(P_liq)
+    # and inside the simulator, zero costs, zero funding, flat price: the first traced P_liq is the same number
+    args = _carry_inputs(10, f=0.0)
+    tr = []
+    carry_e(*args, start=IDX[0], cfg=CarryConfig(leverage=lev, mm=mm, max_positions=1, buffer=None),
+            costs=CostModel(0, 0, 0, 0), schedule=[("A", 0, 9)], trace=tr)
+    assert tr[0]["N0"] == pytest.approx(n) and tr[0]["M"] == pytest.approx(M)
+    assert tr[0]["p_liq"] == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("lev", [1.0, 2.0])
+def test_margin_M_includes_funding_and_costs(lev):
+    """M = initial margin - entry costs charged to the margin leg + sum of funding received;
+    P_liq is then recomputed every day from that M."""
+    n_days = 40
+    path = np.linspace(100, 112, n_days)                 # price drifts up: funding uses N0 x P/pe
+    args = _carry_inputs(n_days, path, path.copy(), f=0.004)
+    tr = []
+    r, _ = carry_e(*args, start=IDX[0], cfg=CarryConfig(leverage=lev, max_positions=1, buffer=None),
+                   costs=CostModel(), trace=tr, schedule=[("A", 0, n_days - 1)])
+    n = 1 / (1 + 1 / lev)
+    entry_cost = -r["costs"].iloc[0]
+    assert entry_cost > 0
+    M = n / lev - entry_cost / 2                         # half of the entry cost is charged to the margin leg
+    for row in tr:
+        assert row["funding_today"] == pytest.approx(n * path[row["t"]] / 100 * 0.004, rel=1e-12)
+        M += row["funding_today"]
+        assert row["M"] == pytest.approx(M, rel=1e-12)
+        assert row["p_liq"] == pytest.approx(100 * (1 + M / n) / (1 + 0.025), rel=1e-12)
+    assert r["funding"].sum() == pytest.approx(sum(x["funding_today"] for x in tr), rel=1e-12)
+
+
+def test_margin_M_after_buffer_cut_is_rebased():
+    """After a cut: M' = Me + phi*S - cut costs, N0' = (1 - phi) N, pe' = P; then M grows with funding again."""
+    n_days = 80
+    path = np.concatenate([np.full(20, 100.0), np.linspace(100, 148, 60)])
+    args = _carry_inputs(n_days, path, path.copy(), f=0.0012)
+    tr = []
+    r, _ = carry_e(*args, start=IDX[0], cfg=CarryConfig(leverage=2.0, max_positions=1, buffer=(3, 6)),
+                   costs=CostModel(), trace=tr)
+    cut_days = list(np.where(r["topups"].to_numpy() > 0)[0])
+    assert cut_days
+    td = int(cut_days[0])
+    by_t = {x["t"]: x for x in tr}
+    before, after = by_t[td], by_t[td + 1]
+    P = path[td]
+    N = before["N0"] * P / before["pe"]
+    Me = before["M"] + before["N0"] * (1 - P / before["pe"])
+    entry_t = min(by_t) - 1
+    n = 1 / 1.5
+    S_ = (n + r["costs"].iloc[entry_t] / 2) * P / path[entry_t]          # spot leg, no earlier cut
+    phi = 1 - after["N0"] / N
+    cut_cost = -r["costs"].iloc[td]
+    assert 0 < phi < 1 and after["pe"] == pytest.approx(P)
+    assert phi == pytest.approx(buffer_cut(S_, Me, N, 0.025, 6 * 0.03, "exact"), rel=1e-9)
+    assert after["M"] - after["funding_today"] == pytest.approx(Me + phi * S_ - cut_cost, rel=1e-9)
+    # the restored distance under the exact formula (before costs) is 6 sigma
+    M_nocost = Me + phi * S_
+    assert (1 + M_nocost / after["N0"]) / 1.025 - 1 == pytest.approx(6 * 0.03, rel=1e-9)
+
+
+def test_protocol_formula_still_reproducible_but_not_default():
+    path = np.full(60, 100.0)
+    high = path.copy()
+    high[30] = 147.0                                    # between exact (146.34) and protocol (147.5) for 2x
+    args = _carry_inputs(60, path, high, f=0.0)
+    ex, _ = carry_e(*args, start=IDX[0], cfg=CarryConfig(leverage=2.0, max_positions=1), costs=CostModel(0, 0, 0, 0),
+                    schedule=[("A", 0, 59)])
+    pr, _ = carry_e(*args, start=IDX[0], cfg=CarryConfig(leverage=2.0, max_positions=1, liq_formula="protocol"),
+                    costs=CostModel(0, 0, 0, 0), schedule=[("A", 0, 59)])
+    assert ex["liquidations"].sum() == 1 and pr["liquidations"].sum() == 0
 
 
 def test_one_x_survives_a_move_that_liquidates_two_x():
@@ -173,6 +259,9 @@ def test_buffer_cuts_both_legs_and_restores_distance():
     phi = buffer_cut(S_, Me, N, mm, target, "protocol")
     M2, N2 = Me + phi * S_, (1 - phi) * N
     assert 0 < phi < 1 and (M2 / N2 - mm) == pytest.approx(target)       # distance restored exactly
+    phi = buffer_cut(S_, Me, N, mm, target)                               # default: exact (amendment 1)
+    M2, N2 = Me + phi * S_, (1 - phi) * N
+    assert 0 < phi < 1 and (1 + M2 / N2) / (1 + mm) - 1 == pytest.approx(target)
     n = 80
     path = np.concatenate([np.full(20, 100.0), np.linspace(100, 148, 60)])   # slow grind up, no wick
     args = _carry_inputs(n, path, path.copy(), f=0.0012)                     # funding just above the entry hurdle
@@ -224,3 +313,39 @@ def test_protocol_hash_is_registered():
     h = hashlib.sha256((root / "research_log" / "fase_e_protocol.md").read_bytes()).hexdigest()
     reg = [json.loads(l) for l in (root / "research_log" / "experiments.jsonl").read_text().splitlines() if l.strip()]
     assert any(e["run"] == "fase-e-protocol-final-20261129" and h in e["note"] for e in reg)
+
+
+# ---- amendment 2: criterion 5 only on development ----------------------------------------------------------
+def _eval(period, monkeypatch):
+    import crypto_ai.research.fase_d_study as D
+    import crypto_ai.research.fase_e_study as E
+    a, b = (pd.Timestamp(x, tz="UTC") for x in E.PERIODS[period])
+    idx = pd.date_range(a, b - pd.Timedelta(days=1), freq="D")
+    rng = np.random.default_rng(1)
+    sys_r = pd.Series(rng.normal(0.001, 0.02, len(idx)), index=idx)
+    r = pd.Series(rng.normal(0.0005, 0.005, len(idx)), index=idx)
+    monkeypatch.setattr(D, "regimes_daily", lambda: pd.Series("bull", index=idx))
+    fac = {str(k): S.overlay_factors(sys_r, r, k) for k in (0.10, 0.25, 0.50)}
+    diag = {"gross_return_sum": 1.0, "costs_sum": -0.1, "capped_share": 0.0, "liquidations": 0, "min_dist_sigma": 5}
+    return E.evaluate("E1", r, diag, period, sys_r, fac, [1.0, 1.0, 1.0], 0.5, 0.1)
+
+
+def test_criterion_5_rejects_on_development_only(monkeypatch):
+    dev = _eval("development", monkeypatch)
+    assert "5_null_dsr" in dev["criteria"] and dev["criteria"]["5_null_dsr"] is False and not dev["passed"]
+    assert dev["dsr_role"] == "criterion"
+    val = _eval("validation", monkeypatch)
+    assert "5_null_dsr" not in val["criteria"]                     # no significance test on validation
+    assert val["dsr_role"].startswith("informative only")
+    assert set(val["criteria"]) == {"1_sharpe_min", "2_robust_cells", "3_regimes", "3b_calendar", "4_independent",
+                                    "6_overlay_25", "7_executable_proxy"}
+
+
+def test_amendment_hash_is_registered():
+    import hashlib
+    root = Path(__file__).resolve().parents[1]
+    prot = (root / "research_log" / "fase_e_protocol.md").read_bytes()
+    amd = (root / "research_log" / "fase_e_amendement_1.md").read_bytes()
+    h, hc = hashlib.sha256(amd).hexdigest(), hashlib.sha256(prot + amd).hexdigest()
+    reg = [json.loads(l) for l in (root / "research_log" / "experiments.jsonl").read_text().splitlines() if l.strip()]
+    assert any(e["run"] == "fase-e-amendement-1-20261129" and h in e["note"] and hc in e["note"] for e in reg)

@@ -18,16 +18,20 @@ data, plus de T7-reproductie op de bestaande cache van fase D.
 | H-B-liquidatiemodel: trigger op de high, ongehedgede spotdag, buffer, funding op gatdagen | `carry_e.py` (nieuw; T7's `carry_v2` is **ongewijzigd**) | `test_liquidation_price_formulas`, `test_one_x_survives_a_move_that_liquidates_two_x`, `test_unhedged_spot_day_after_liquidation`, `test_buffer_cuts_both_legs_and_restores_distance`, `test_funding_received_also_on_gap_days_and_reproducible` |
 | T7 blijft reproduceerbaar | `phase_d_sources.carry_v2` niet aangeraakt | `test_t7_reproduces_with_the_old_function` (bitgelijk met de opgeslagen T7-reeks) |
 
-## Punt ter beslissing: de formule voor de liquidatieprijs
+## Amendement 1 (geregistreerd vóór enige run)
 
-Bij het implementeren bleek de geregistreerde formule een eerste-orde-benadering:
-P_liq = P_entry × (1 + M/N − mm).
+`research_log/fase_e_amendement_1.md`, register `fase-e-amendement-1-20261129`:
+- SHA-256 van het amendement: `b681fb08a572098e764cb4f003a4fb0f5022959d5eb2e3c9717f1abf74457604`;
+- gecombineerde SHA-256 (protocol + amendement): `0275c6829f19438419bca447de31ef3ae3c1371545d67d98258e06017012d886`;
+- het protocolbestand is ongewijzigd (SHA-256 `8cb3daf2…334d3`).
 
-De exacte voorwaarde (margin-equity = mm × huidige notional) geeft
-P_liq = P_entry × (1 + M/N) / (1 + mm). Die ligt **lager**, dus de liquidatie komt eerder: dat is
-conservatiever. Bij 1× hefboom en een onderhoudsmarge van 2,5% is dat +95,1% in plaats van +97,5%.
-Bij 2× is het +46,3% in plaats van +47,5%.
+| Amendement | Code | Test(s) |
+|---|---|---|
+| A1: exacte liquidatieprijs P_liq = P_entry (1 + M/N)/(1 + mm) primair voor E4 en E5. De benadering blijft alleen voor reproductie | `carry_e`: standaard `liq_formula="exact"` in `CarryConfig`, `liq_price` en `buffer_cut`; `fase_e_study.trial` geeft `"exact"` expliciet door | `test_liquidation_price_formulas`, `test_hand_calculation_exact_liquidation_1x_2x` (1× en 2×, mm 2,5% en 5%; ook gecontroleerd in de simulator), `test_protocol_formula_still_reproducible_but_not_default` |
+| A1: M bevat de instapkosten, de funding en de margewijzigingen | `carry_e(..., trace=...)` legt per dag M, N, P_entry, P_liq en de funding vast | `test_margin_M_includes_funding_and_costs` (1× en 2×, stijgende koers, funding = N·P/P_entry·f), `test_margin_M_after_buffer_cut_is_rebased` (M′ = Me + φS − kosten, N′ = (1−φ)N, P_entry′ = P; afstand exact 6σ), `test_funding_received_also_on_gap_days_and_reproducible` |
+| A2: eis 5 (Holm-nul + DSR) alleen afwijzend op development; DSR op validation alleen informatief; geen significantietoets op validation | `fase_e_study.evaluate`: `5_null_dsr` alleen op development, plus `dsr_role`; `validation()` berekent de DSR alleen ter informatie, met de trialtelling en celvariantie van development | `test_criterion_5_rejects_on_development_only` |
+| Registratie | `research_log/experiments.jsonl` | `test_protocol_hash_is_registered`, `test_amendment_hash_is_registered` |
 
-De code ondersteunt beide (`CarryConfig.liq_formula`). De standaard is de **geregistreerde**
-formule ("protocol"). Voorstel: vóór de runs per amendement overstappen op "exact". Dat is
-conservatiever en vraagt geen keuze op basis van resultaten. Alleen met jouw akkoord.
+**Reikwijdte van A1:** de formule is exact binnen het beschreven isolated-margin model. Er wordt niet
+beweerd dat dit de volledige liquidatie-engine van Binance is (getrapte onderhoudsmarges, mark price,
+verzekeringsfonds, ADL).

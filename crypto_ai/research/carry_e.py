@@ -4,9 +4,12 @@ model (research_log/fase_e_protocol.md). T7's ``phase_d_sources.carry_v2`` is un
 Per position (fractions of capital): spot leg value S (long), short perp of entry notional N0 at
 entry price pe, margin M (= N0 / leverage at entry, + funding received - costs paid).
 Short margin equity at price P:  E = M + N0 (1 - P/pe).
-Liquidation price (``liq_formula``):
-  "protocol":  P_liq = pe (1 + M/N0 - mm)                    (as registered)
-  "exact":     P_liq = pe (1 + M/N0) / (1 + mm)              (E <= mm * N0 * P/pe; more conservative)
+Liquidation price (``liq_formula``), within THIS isolated-margin model (not a claim about the full
+Binance liquidation engine):
+  "exact":     P_liq = pe (1 + M/N0) / (1 + mm)   PRIMARY (amendment 1): margin equity = mm x notional
+  "protocol":  P_liq = pe (1 + M/N0 - mm)         first-order approximation, kept for reproduction only
+M = initial margin + funding received - costs charged to the margin leg (+ spot proceeds moved in by
+the buffer rule); N0 = short notional at the (re-based) entry price pe.
 Trigger: the day's HIGH >= P_liq. On liquidation: the short is closed at P_liq (1 + slip); the margin
 equity left after maintenance is returned minus liq_fee x notional; the spot leg stays UNHEDGED for
 one day and is sold at the next close (spot costs).
@@ -32,7 +35,7 @@ class CarryConfig:
     liq_fee: float = 0.01
     liq_slip: float = 0.005
     buffer: tuple[float, float] | None = None      # (low, high) in daily sigmas; E5: (3, 6)
-    liq_formula: str = "protocol"
+    liq_formula: str = "exact"                 # amendment 1; "protocol" only for reproduction
     max_positions: int = 10
     capital: float = 100_000.0
     cost_mult: float = 1.0
@@ -44,7 +47,7 @@ def scaled_costs(c: CostModel, m: float) -> CostModel:
                      impact_k=c.impact_k * m, adv_cap=c.adv_cap)
 
 
-def liq_price(pe: float, M: float, N0: float, mm: float, formula: str = "protocol") -> float:
+def liq_price(pe: float, M: float, N0: float, mm: float, formula: str = "exact") -> float:
     if formula == "protocol":
         return pe * (1 + M / N0 - mm)
     if formula == "exact":
@@ -52,7 +55,7 @@ def liq_price(pe: float, M: float, N0: float, mm: float, formula: str = "protoco
     raise KeyError(formula)
 
 
-def buffer_cut(S: float, Me: float, N: float, mm: float, dist_target: float, formula: str = "protocol") -> float:
+def buffer_cut(S: float, Me: float, N: float, mm: float, dist_target: float, formula: str = "exact") -> float:
     """Fraction phi of both legs to close so that the liquidation distance becomes dist_target.
     After the cut: margin M' = Me + phi S, notional N' = (1 - phi) N, re-based at the current price."""
     R = (1 + dist_target) * (1 + mm) - 1 if formula == "exact" else dist_target + mm
@@ -63,7 +66,8 @@ def buffer_cut(S: float, Me: float, N: float, mm: float, dist_target: float, for
 
 def carry_e(perp: pd.DataFrame, high: pd.DataFrame, spot: pd.DataFrame, funding: pd.DataFrame, members: pd.DataFrame,
             adv: pd.DataFrame, spot_adv: pd.DataFrame, sigma: pd.DataFrame, start, cfg: CarryConfig = CarryConfig(),
-            costs: CostModel = CostModel(), schedule: list[tuple[str, int, int]] | None = None) -> tuple[pd.DataFrame, list]:
+            costs: CostModel = CostModel(), schedule: list[tuple[str, int, int]] | None = None,
+            trace: list | None = None) -> tuple[pd.DataFrame, list]:
     """Daily simulation. With `schedule` [(asset, entry_t, exit_t)] the entry/exit RULE is replaced by
     those episodes (timing null); liquidation, buffer, costs and funding stay the same.
     Returns (daily frame, list of episodes actually traded)."""
@@ -124,6 +128,9 @@ def carry_e(perp: pd.DataFrame, high: pd.DataFrame, spot: pd.DataFrame, funding:
             p["M"] += fund
             rec["funding"] += fund
             pliq = liq_price(p["pe"], p["M"], p["N0"], cfg.mm, cfg.liq_formula)
+            if trace is not None:
+                trace.append({"t": t, "asset": cols[j], "M": p["M"], "N0": p["N0"], "pe": p["pe"], "p_liq": pliq,
+                              "funding_today": fund})
             if np.isfinite(H[t, j]) and H[t, j] >= pliq:                  # liquidated on the high
                 x = pliq * (1 + cfg.liq_slip) / p["pe"]
                 notional = p["N0"] * x
