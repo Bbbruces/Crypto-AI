@@ -2,8 +2,10 @@
 and funding, plus data-quality checks. NO signals, returns or statistics on returns live here.
 
 Rules (Phase F, approved F0 scope):
-* The development window is hard: [DEV_START, DEV_END) = [2020-07-01, 2023-01-01). Requests outside
-  it raise `DevWindowError`; a monthly file whose month is >= 2023-01 is NEVER opened (guarded in
+* Read window (F1 decision W-a): [READ_START, DEV_END) = [2020-01-01, 2023-01-01); the months before
+  2020-07 serve ONLY as warm-up for membership and rolling features. Evaluation window:
+  [DEV_START, DEV_END) = [2020-07-01, 2023-01-01). Requests outside the read window raise
+  `DevWindowError`; a monthly file whose month is >= 2023-01 (or < 2020-01) is NEVER opened (guarded in
   `_read_month`, the only place that opens archives).
 * Offline only: files are read from the local cache; there is no network code in this module.
 * Missing is NaN, never 0: a missing month, a missing day, or an incomplete funding day is NaN.
@@ -24,7 +26,9 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "data_cache" / "binance"
-DEV_START = pd.Timestamp("2020-07-01", tz="UTC")
+READ_START = pd.Timestamp("2020-01-01", tz="UTC")         # warm-up only (F1 decision W-a)
+DEV_START = pd.Timestamp("2020-07-01", tz="UTC")          # evaluation start (= EVAL_START)
+EVAL_START = DEV_START
 DEV_END = pd.Timestamp("2023-01-01", tz="UTC")            # exclusive
 KLINE_COLS = ["open_time", "open", "high", "low", "close", "volume", "close_time", "quote_volume", "count",
               "taker_buy_volume", "taker_buy_quote_volume", "ignore"]
@@ -40,8 +44,8 @@ def check_window(start: pd.Timestamp, end: pd.Timestamp) -> tuple[pd.Timestamp, 
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     start = start.tz_localize("UTC") if start.tzinfo is None else start
     end = end.tz_localize("UTC") if end.tzinfo is None else end
-    if start < DEV_START or end > DEV_END or start >= end:
-        raise DevWindowError(f"window [{start}, {end}) outside development [{DEV_START.date()}, {DEV_END.date()})")
+    if start < READ_START or end > DEV_END or start >= end:
+        raise DevWindowError(f"window [{start}, {end}) outside the read window [{READ_START.date()}, {DEV_END.date()})")
     return start, end
 
 
@@ -54,8 +58,8 @@ def _read_month(path: Path, month: str) -> bytes | None:
     """The ONLY function that opens a cached archive. Refuses any month at/after the dev end."""
     if pd.Period(month, "M") >= DEV_END.tz_convert(None).to_period("M"):
         raise DevWindowError(f"refusing to open {path.name}: month {month} is not development data")
-    if pd.Period(month, "M") < DEV_START.tz_convert(None).to_period("M"):
-        raise DevWindowError(f"refusing to open {path.name}: month {month} is before the development window")
+    if pd.Period(month, "M") < READ_START.tz_convert(None).to_period("M"):
+        raise DevWindowError(f"refusing to open {path.name}: month {month} is before the read window")
     return path.read_bytes() if path.exists() else None
 
 

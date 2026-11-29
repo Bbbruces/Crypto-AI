@@ -48,7 +48,8 @@ def _fake_kline_cache(tmp: Path, months: list[str], header_months=()):
 # ---- window guards -----------------------------------------------------------------------------------
 def test_window_is_hard():
     FD.check_window("2020-07-01", "2023-01-01")
-    for a, b in (("2020-06-30", "2021-01-01"), ("2021-01-01", "2023-01-02"), ("2023-01-01", "2023-02-01"),
+    FD.check_window("2020-01-01", "2023-01-01")                      # read window incl. warm-up (W-a)
+    for a, b in (("2019-12-31", "2021-01-01"), ("2021-01-01", "2023-01-02"), ("2023-01-01", "2023-02-01"),
                  ("2024-07-01", "2024-08-01"), ("2022-01-01", "2021-01-01")):
         with pytest.raises(FD.DevWindowError):
             FD.check_window(a, b)
@@ -72,7 +73,7 @@ def test_validation_and_holdout_archives_are_never_opened(tmp_path, monkeypatch)
     with pytest.raises(FD.DevWindowError):
         FD._read_month(tmp_path / "x.zip", "2023-01")
     with pytest.raises(FD.DevWindowError):
-        FD._read_month(tmp_path / "x.zip", "2020-06")
+        FD._read_month(tmp_path / "x.zip", "2019-12")
 
 
 def test_module_has_no_network_code_and_real_cache_loads_offline(monkeypatch):
