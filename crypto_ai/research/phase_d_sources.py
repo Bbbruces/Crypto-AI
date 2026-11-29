@@ -18,8 +18,16 @@ from .universe_pit import PITConfig, membership
 
 
 # ---- point-in-time perps universe -----------------------------------------------------------------
-def load_perps_daily(listing: dict[str, dict], end=None, cache_dir="data_cache/binance") -> dict[str, pd.DataFrame]:
-    """symbol -> daily OHLCV + quote_volume + funding (sum of events paid for holding during the day)."""
+def load_perps_daily(listing: dict[str, dict], end=None, cache_dir="data_cache/binance",
+                     missing_funding: str = "zero") -> dict[str, pd.DataFrame]:
+    """symbol -> daily OHLCV + quote_volume + funding (sum of events paid for holding during the day).
+
+    missing_funding:
+      "zero" (legacy, phase D/E reproduction): days without events -> 0.0 (known flaw, audit E 3.5);
+      "nan"  (phase F): funding is NaN unless the day's events cover 24 hours (missing file, missing
+             events or a partial day are never booked as zero)."""
+    if missing_funding not in ("zero", "nan"):
+        raise ValueError(missing_funding)
     from ..data.sources.binance_vision import BinanceVision
     from .datasets import splits
     holdout = splits()["final_holdout"].start
@@ -39,12 +47,21 @@ def load_perps_daily(listing: dict[str, dict], end=None, cache_dir="data_cache/b
         if df.empty:
             continue
         f = bv.funding(sym, start, end)
-        if len(f):
-            # an event at time e pays for holding over the 8h before it: day d covers (d, d+1]
-            day = (f.index - pd.Timedelta("1ns")).floor("D")
-            df["funding"] = f["funding_rate"].groupby(day).sum().reindex(df.index).fillna(0.0)
+        if missing_funding == "zero":
+            if len(f):
+                # an event at time e pays for holding over the 8h before it: day d covers (d, d+1]
+                day = (f.index - pd.Timedelta("1ns")).floor("D")
+                df["funding"] = f["funding_rate"].groupby(day).sum().reindex(df.index).fillna(0.0)
+            else:
+                df["funding"] = 0.0
         else:
-            df["funding"] = 0.0
+            df["funding"] = np.nan
+            if len(f):
+                day = (f.index - pd.Timedelta("1ns")).floor("D")
+                hrs = pd.to_numeric(f["interval_hours"], errors="coerce").fillna(8.0)
+                rate = f["funding_rate"].groupby(day).sum().reindex(df.index)
+                cover = hrs.groupby(day).sum().reindex(df.index).fillna(0.0)
+                df["funding"] = rate.where(np.isclose(cover, 24.0))
         out[sym.replace("USDT", "")] = df
     return out
 

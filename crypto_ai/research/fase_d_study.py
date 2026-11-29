@@ -145,9 +145,12 @@ def system_daily() -> pd.Series:
     return d[(d.index >= START) & (d.index < END)]
 
 
-def regimes_daily() -> pd.Series:
+def regimes_daily(end: pd.Timestamp | None = None) -> pd.Series:
+    """BTC 90-day regime per day. `end` (phase F): rows at/after `end` are dropped right after the
+    cached 4h CSV is parsed (the CSV file itself spans beyond 2023, so the bytes are still read;
+    phase F should derive labels from `flow_data` instead). Default None = phase D/E behaviour."""
     from .universe_binance import load_binance_universe, market_regimes
-    u, _ = load_binance_universe(["BTCUSDT"])
+    u, _ = load_binance_universe(["BTCUSDT"], end=end)
     reg = market_regimes(u)
     return reg.groupby(reg.index.floor("D")).last()                    # label at the day's close (causal)
 

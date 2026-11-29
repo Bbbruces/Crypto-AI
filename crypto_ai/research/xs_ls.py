@@ -101,6 +101,9 @@ class LSConfig:
     outage_share: float = 0.10          # >= this share of recently priced assets missing on one day ...
     outage_min_assets: int = 5          # ... and at least this many = a data outage, not delistings
     costs: CostModel = field(default_factory=CostModel)
+    # phase F (defaults keep phase D/E bit-identical):
+    pnl_identity: bool = False          # True: costs in start-of-day equity, so prod(1+ret) == equity path exactly
+    missing_funding: str = "zero"       # "raise": NaN funding on a held asset is an error, never booked as 0
 
 
 def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, sigma: pd.DataFrame,
@@ -115,8 +118,11 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
     px = close.to_numpy(dtype=float)
     ADV = adv.reindex(index=idx, columns=cols).to_numpy(dtype=float)
     SIG = sigma.reindex(index=idx, columns=cols).to_numpy(dtype=float)
-    FND = (funding.reindex(index=idx, columns=cols).fillna(0.0).to_numpy(dtype=float)
-           if funding is not None else np.zeros_like(px))
+    FND_raw = (funding.reindex(index=idx, columns=cols).to_numpy(dtype=float)
+               if funding is not None else np.zeros_like(px))
+    FND = np.nan_to_num(FND_raw, nan=0.0)
+    if cfg.missing_funding not in ("zero", "raise"):
+        raise ValueError(cfg.missing_funding)
     BETA = btc_beta.reindex(index=idx, columns=cols).to_numpy(dtype=float) if btc_beta is not None else None
     t0 = int(idx.searchsorted(pd.Timestamp(start))) if start is not None else 0
     w = np.zeros(len(cols))
@@ -127,6 +133,7 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
     hist: list[float] = []
     rows = []
     for t in range(len(idx)):
+        equity_start = equity
         rec = {"ret": 0.0, "gross_ret": 0.0, "costs": 0.0, "funding": 0.0, "delist_loss": 0.0,
                "data_outage": False, "missing_held": 0,
                "orders": 0, "capped": 0, "order_pct_adv_max": 0.0, "order_pct_adv_mean": np.nan,
@@ -149,6 +156,10 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
                 w = np.where(gone, 0.0, w)
                 streak = np.where(gone, 0, streak)
             gross = float(np.dot(w, r))
+            if cfg.missing_funding == "raise" and funding is not None:
+                bad = (w != 0) & ~np.isfinite(FND_raw[t])
+                if bad.any():
+                    raise ValueError(f"missing funding for held {[cols[i] for i in np.where(bad)[0]]} on {idx[t]}")
             fund = -float(np.dot(w, FND[t]))      # longs pay positive funding, shorts receive
             rec["gross_ret"], rec["funding"] = gross, fund
             total = gross + fund + rec["delist_loss"]
@@ -183,11 +194,13 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
             if pcts:
                 rec["order_pct_adv_max"], rec["order_pct_adv_mean"] = float(max(pcts)), float(np.mean(pcts))
             c = cost / equity
-            rec["costs"] = -c
-            rec["ret"] -= c
+            c_book = cost / equity_start if cfg.pnl_identity else c    # legacy books c (post-move equity)
+            rec["costs"] = -c_book
+            rec["ret"] -= c_book
             equity *= 1 - c
             w = w / (1 - c) if c < 1 else w * 0
         hist.append(rec["ret"])
+        rec["equity"] = equity / cfg.capital            # diagnostic: internal equity path (start = 1)
         rec["net_exposure"], rec["gross_exposure"] = float(w.sum()), float(np.abs(w).sum())
         rec["n_long"], rec["n_short"] = int((w > 0).sum()), int((w < 0).sum())
         rec["ex_ante_beta"] = float(np.nansum(w * BETA[t])) if BETA is not None else np.nan
