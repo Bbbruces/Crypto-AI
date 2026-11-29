@@ -167,3 +167,13 @@ onafhankelijk van alle 70, maar:
   combinatie (T8), en zijn Binance-specifiek.
 
 Volgens het protocol wordt niets toegelaten en gaat er niets naar validation.
+
+
+## Afsluiting fase D (29-11-2026, besluit van de gebruiker)
+- Alle 12 trials blijven definitief geregistreerd (`fase-d-dev-12-trials-20261129`). Geen enkele gaat
+  naar validation.
+- Resultaten, parameters en toelatingseisen worden achteraf niet aangepast. Er gaat niets naar de
+  kern of de forward-league.
+- De resultaten en redenen van afwijzing blijven bewaard als onderzoeksreferentie.
+- Controle van de datagaten in de dagreeks: zie `fase_d_datagap_rapportage.md` (verwaarloosbaar;
+  de autocorrelatie is belangrijker).
