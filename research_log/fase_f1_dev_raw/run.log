@@ -1,0 +1,74 @@
+[20:29:41] panel built: (1096, 160)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:29:47] H1-XS|L1|h1|top40: t_obs=5.542278990677595 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:29:48] H1-XS|L1|h3|top40: t_obs=6.090779100601992 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:29:49] H1-XS|L1|h5|top40: t_obs=6.617076331370265 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:29:50] H1-XS|L3|h1|top40: t_obs=4.745839154982209 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:29:51] H1-XS|L3|h3|top40: t_obs=5.9394708061733965 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:05] H1-XS|L3|h5|top40: t_obs=5.681037298839736 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:06] H1-XS|L7|h1|top40: t_obs=5.70659100333985 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:06] H1-XS|L7|h3|top40: t_obs=5.984353438080586 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:07] H1-XS|L7|h5|top40: t_obs=5.382641107407658 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:08] H1-XS|L3|h3|top20: t_obs=7.1696367542625214 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:09] H1-XS|L3|h3|top60: t_obs=5.519152614564132 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:10] H1-TS|L1|h1: t_obs=0.20911335247557328 (0s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:10] H1-TS|L1|h3: t_obs=-0.145621825778363 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:11] H1-TS|L1|h5: t_obs=-0.2919226157669842 (0s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:11] H1-TS|L3|h1: t_obs=-0.10016661745174468 (0s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:12] H1-TS|L3|h3: t_obs=-0.0764459010158516 (0s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:16] H1-TS|L3|h5: t_obs=-0.34979949570828484 (0s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:17] H1-TS|L7|h1: t_obs=-0.022960869746085362 (0s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:17] H1-TS|L7|h3: t_obs=-0.5767295262148378 (1s)
+/usr/local/lib/python3.13/site-packages/pandas/core/internals/blocks.py:347: RuntimeWarning: divide by zero encountered in log
+  result = func(self.values, **kwargs)
+[20:30:18] H1-TS|L7|h5: t_obs=-0.8074396399481206 (1s)
+[20:30:19] H2-E|q0.80|h1|top40: t_obs=0.008089746733315455 (1s)
+[20:30:20] H2-E|q0.80|h3|top40: t_obs=0.05153632409624136 (1s)
+[21:24:07] H2-E|q0.80|h5|top40: t_obs=0.07030759745530941 (1s)
+[21:24:07] H2-E|q0.90|h1|top40: t_obs=0.03306262693851489 (1s)
+[21:24:08] H2-E|q0.90|h3|top40: t_obs=0.06677238956565355 (1s)
+[21:24:09] H2-E|q0.90|h5|top40: t_obs=0.06560846883165575 (1s)
+[21:24:09] H2-R|q0.80|h3|top40: t_obs=-0.08744028040438745 (0s)
+[21:24:10] H2-R|q0.80|h5|top40: t_obs=-0.18932123126069217 (0s)
+[21:24:22] H2-R|q0.90|h3|top40: t_obs=-0.08275640972241699 (0s)
+[21:24:22] H2-R|q0.90|h5|top40: t_obs=-0.22946012716637165 (0s)
+{"H1-XS": "rejected", "H1-TS": "rejected", "H2-E": "rejected", "H2-R": "rejected"}
+done in 3303s
+exit 0

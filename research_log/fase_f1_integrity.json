@@ -1,0 +1,34 @@
+{
+ "months_opened": {
+  "min": "2020-01",
+  "max": "2022-12",
+  "n_distinct": 36,
+  "n_reads": 17280
+ },
+ "pnl_calls": 0,
+ "warmup_checks": {
+  "daily_ic": 44,
+  "h2e_stat": 2005,
+  "h2r_stat": 877
+ },
+ "shift": {
+  "n_calls": 2619,
+  "distinct_column_sets": 2
+ },
+ "h2e_null_runs": 999,
+ "h2e_null_sizes": [
+  116
+ ],
+ "H1-TS_exhaustive": {
+  "K": 873,
+  "expected_K": 873,
+  "k_equals_range": true,
+  "k_unique": true
+ },
+ "H2-R_exhaustive": {
+  "K": 873,
+  "expected_K": 873,
+  "k_equals_range": true,
+  "k_unique": true
+ }
+}
