@@ -243,15 +243,14 @@ def test_warmup_never_enters_evaluation():
     if len(ev):
         ctl = F.match_controls(ev, C, U, P["members_40"], reg, {})
         assert all(d >= F.EVAL_START for cs in ctl for d in cs)
-    sg = F.realized_sigma(P["close"], P["tradable"])
-    n1 = F.h2r_shift_null(C, U, P["members_40"], fwd, sg, 0.8, 3, runs=3)
+    # common shift (H1-TS / H2-R nulls) never moves warm-up values into the evaluation window
     Cw = C.copy()
-    Cw.loc[warm] = 0.99                                               # change warm-up crowding only
-    Cw.iloc[np.where(~warm)[0][0]:] = C.iloc[np.where(~warm)[0][0]:]
-    # the first evaluation day uses C_{t-1} (last warm-up day) by definition; exclude that single effect
-    Cw.iloc[np.where(~warm)[0][0] - 1] = C.iloc[np.where(~warm)[0][0] - 1]
-    n2 = F.h2r_shift_null(Cw, U, P["members_40"], fwd, sg, 0.8, 3, runs=3)
-    assert np.array_equal(n1, n2)
+    Cw.loc[warm] = 0.99
+    for k in (21, 400, int(F.eval_mask(C.index).sum()) - 21):
+        a, b = F.common_shift(C, k), F.common_shift(Cw, k)
+        ev = F.eval_mask(C.index)
+        assert ((a[ev] == b[ev]) | (a[ev].isna() & b[ev].isna())).all().all()     # eval rows: no warm-up value
+        assert ((a[~ev] == C[~ev]) | (a[~ev].isna() & C[~ev].isna())).all().all()  # warm-up rows untouched
     with pytest.raises(ValueError, match="outside the evaluation window"):
         F.date_block_bootstrap([1.0], [pd.Timestamp("2020-06-30", tz="UTC")])
     with pytest.raises(ValueError):
@@ -279,8 +278,8 @@ def test_nulls_are_seeded_and_reproducible():
     assert np.array_equal(n1, n2) and not np.array_equal(n1, n3)
     cols = list(F.TS_ASSETS)
     sg = F.realized_sigma(P["close"][cols], P["tradable"][cols])
-    t1 = F.ts_shift_null(sig[cols], fwd[cols], sg, 3, "H1-TS", runs=4)
-    assert np.array_equal(t1, F.ts_shift_null(sig[cols], fwd[cols], sg, 3, "H1-TS", runs=4))
+    t1 = F.ts_shift_null(sig[cols], fwd[cols], sg, 3)
+    assert np.array_equal(t1["null"], F.ts_shift_null(sig[cols], fwd[cols], sg, 3)["null"])   # exhaustive, deterministic
 
 
 def test_permutation_null_detects_a_planted_effect_and_not_noise():
@@ -353,7 +352,8 @@ def test_criteria_function_on_synthetic_results():
     r["m3_orth"]["mean_ic"] = 0.009
     assert F.criteria("H1-XS", r, prim)["M3_orth"] is False
     e = {"ci90": (0.001, 0.02), "periods": {"2020H2": 0.1, "2021": 0.2, "2022": -0.1},
-         "stat": {"n_events": 99}, "assets_with_controls": 20}
+         "stat": {"n_events": 99}, "assets_with_controls": 20,
+         "eligibility": {"n_eligible": 120, "assets_eligible": 20, "excluded_share": 0.1}}
     c = F.criteria("H2-E", e, prim)
     assert c["M6_periods"] is False and c["power"] is False
     cov = {"x|2021": {"member_days": 100, "nan": 6, "share": 0.06}, "x|2022": {"member_days": 100, "nan": 1, "share": 0.01}}
@@ -385,13 +385,15 @@ def test_end_to_end_orchestration_on_synthetic_panel():
             plp = F.p_value(r["placebo_volume"]["t_nw"], F.xs_perm_null(r["_signal"]["placebo_volume"], r["_fwd"],
                             r["_signal"]["members"], pr["h"], c.trial, runs=2, placebo=True), "two-sided")
         elif c.trial == "H1-TS":
-            null = F.ts_shift_null(r["_signal"]["signal"], r["_fwd"], r["_sigma"], pr["h"], c.trial, runs=2)
-            plp = 0.5
+            null = F.ts_shift_null(r["_signal"]["signal"], r["_fwd"], r["_sigma"], pr["h"])["null"]
+            plp = F.p_value(r["placebo_volume"]["t_nw"], F.ts_shift_null(r["_signal"]["placebo_volume"], r["_fwd"], r["_sigma"], pr["h"])["null"], "two-sided")
         elif c.trial == "H2-E":
-            null = F.h2e_pseudo_null(r, C, U, P["members_40"], reg, runs=2)
-            plp = F.p_value(r["placebo"]["T"], F.h2e_pseudo_null(r, C, U, P["members_40"], reg, runs=2, placebo=True), "greater")
+            null = F.h2e_conditional_null(r["_eligible"], r["_info"], C, U, P["members_40"], reg, r["_fwd"], r["_by_asset"], runs=2)
+            pl = F.h2e_placebo_matched(r["_placebo_events"], C, U, P["members_40"], reg, r["_fwd"], r["_by_asset"], runs=2)
+            assert set(pl) >= {"T", "p_descriptive", "null", "n_eligible"}
+            plp = None
         else:
-            null = F.h2r_shift_null(C, U, P["members_40"], r["_fwd"], r["_sigma"], pr["q"], pr["h"], runs=2)
+            null = F.h2r_shift_null(C, U, P["members_40"], r["_fwd"], r["_sigma"], pr["q"], pr["h"])["null"]
             plp = None
         ps[c.trial] = (F.p_value(r["t_obs"], null, F.SIDES[c.trial]), r, plp)
     hol = S.holm({k: v[0] for k, v in ps.items()})
@@ -401,8 +403,176 @@ def test_end_to_end_orchestration_on_synthetic_panel():
 
 
 def test_registered_code_is_unchanged():
+    """Code and amendment hashes match the NEWEST F1 registration line (amendment F1-1)."""
     import hashlib
     reg = [json.loads(l) for l in (ROOT / "research_log" / "experiments.jsonl").read_text().splitlines() if l.strip()]
-    note = next(e["note"] for e in reg if e["run"] == "fase-f1-protocol-20261129")
-    for p in ("crypto_ai/research/fase_f1.py", "crypto_ai/research/flow_data.py"):
-        assert hashlib.sha256((ROOT / p).read_bytes()).hexdigest() in note, p
+    f1 = [e for e in reg if e["run"] in ("fase-f1-protocol-20261129", "fase-f1-amendement-1-20261129")]
+    newest = f1[-1]
+    assert newest["run"] == "fase-f1-amendement-1-20261129" and newest["n_trials"] == 0
+    for p in ("crypto_ai/research/fase_f1.py", "crypto_ai/research/flow_data.py", "research_log/fase_f1_amendment_1.md",
+              "research_log/fase_f1_protocol.md", "research_log/fase_f1_configs.json"):
+        assert hashlib.sha256((ROOT / p).read_bytes()).hexdigest() in newest["note"], p
+    assert F._registered()
+
+
+# ---- amendment F1-1: H2-E conditional null ---------------------------------------------------------------
+def _h2e_setup(n_assets=16, q=0.8):
+    P = synth_panel(n_assets=n_assets)
+    reg, C, U = F.btc_regime(P["close"]["BTC"]), F.crowding(P), F.unwind_parts(P)
+    mem = P["members_40"]
+    ev = F.h2_events(C, U, mem, q)
+    return P, reg, C, U, mem, ev
+
+
+def _toy_h2e(n_days_unwind=8, n_events=3, regimes=("bull",)):
+    """Hand-built panel: one asset 'A', evaluation days only, known unwind days and crowding."""
+    idx = pd.date_range("2021-01-01", periods=120, freq="D", tz="UTC")
+    C = pd.DataFrame({"A": 0.5}, index=idx)
+    U = {"range_pct": pd.DataFrame({"A": 0.5}, index=idx), "vol_pct": pd.DataFrame({"A": 0.5}, index=idx),
+         "ofi1": pd.DataFrame({"A": 0.1}, index=idx)}
+    unwind_days = list(range(20, 20 + 10 * n_days_unwind, 10))
+    for d in unwind_days:
+        U["range_pct"].iloc[d, 0], U["vol_pct"].iloc[d, 0], U["ofi1"].iloc[d, 0] = 0.95, 0.93, -0.3
+    mem = pd.DataFrame(True, index=idx, columns=["A"])
+    reg = pd.Series(regimes[0], index=idx, dtype=object)
+    ev = F._ev_frame([{"date": idx[d], "asset": "A", "s": 1, "range_pct": 0.95, "vol_pct": 0.93}
+                      for d in unwind_days[:n_events]])
+    return idx, C, U, mem, reg, ev, [idx[d] for d in unwind_days]
+
+
+def test_h2e_pools_satisfy_selection_conditions_and_include_real_days():
+    P, reg, C, U, mem, ev = _h2e_setup()
+    el, info, rep_ = F.h2e_eligibility(ev, C, U, mem, reg)
+    regp, Cp = reg.shift(1), C.shift(1)
+    assert list(el.sort_values(["asset", "date"]).index) == list(el.index)       # sorted (asset, date)
+    for (_, e), x in zip(el.iterrows(), info):
+        a, pool = e["asset"], x["pool"]
+        assert pool.is_monotonic_increasing and len(pool) >= F.POOL_MIN and e["date"] in pool
+        assert (U["range_pct"][a][pool] >= 0.90).all() and (U["vol_pct"][a][pool] >= 0.90).all()
+        assert ((U["ofi1"][a][pool] < 0) if e["s"] == 1 else (U["ofi1"][a][pool] > 0)).all()
+        assert Cp[a][pool].notna().all() and mem[a][pool].all() and (pool >= F.EVAL_START).all()
+        if x["level"] == 1:
+            assert (regp[pool] == regp[e["date"]]).all()
+    assert rep_["n_eligible"] == rep_["level1"] + rep_["level2"] and rep_["n_events"] == rep_["n_eligible"] + rep_["excluded"]
+
+
+def test_h2e_pools_do_not_depend_on_future_returns():
+    P, reg, C, U, mem, ev = _h2e_setup()
+    el1, info1, _ = F.h2e_eligibility(ev, C, U, mem, reg)
+    # targets are not an input; prices after the last evaluation day of any pool cannot matter either
+    fwd_a = F.fwd_return(P["close"], P["tradable"], 3)
+    fwd_b = fwd_a * -5.0
+    el2, info2, _ = F.h2e_eligibility(ev, C, U, mem, reg)
+    assert el1.equals(el2) and [list(x["pool"]) for x in info1] == [list(x["pool"]) for x in info2]
+    by = {a: list(g["date"]) for a, g in ev.groupby("asset")}
+    n_a = F.h2e_conditional_null(el1, info1, C, U, mem, reg, fwd_a, by, runs=3)
+    n_b = F.h2e_conditional_null(el1, info1, C, U, mem, reg, fwd_b, by, runs=3)
+    assert np.allclose(n_b, -5.0 * n_a, equal_nan=True)              # same pseudo-events and controls, scaled target
+
+
+def test_h2e_observed_and_null_use_the_same_eligible_events():
+    idx, C, U, mem, reg, ev, ud = _toy_h2e(n_days_unwind=6, n_events=3)
+    el, info, rep_ = F.h2e_eligibility(ev, C, U, mem, reg)
+    assert len(el) == 3 and rep_["excluded"] == 0
+    groups = {}
+    for i, x in enumerate(info):
+        groups.setdefault(x["key"], (x["pool"], []))[1].append(i)
+    keys = sorted(groups, key=lambda k: (k[0], k[1], str(k[2])))
+    pe = F.pseudo_events(el, groups, keys, U, np.random.default_rng(1))
+    assert len(pe) == len(el) and list(pe["asset"]) == list(el["asset"]) and list(pe["s"]) == list(el["s"])
+
+
+def test_h2e_draws_without_replacement_while_pool_allows():
+    idx, C, U, mem, reg, ev, ud = _toy_h2e(n_days_unwind=6, n_events=6)
+    el, info, _ = F.h2e_eligibility(ev, C, U, mem, reg)
+    groups = {}
+    for i, x in enumerate(info):
+        groups.setdefault(x["key"], (x["pool"], []))[1].append(i)
+    keys = sorted(groups, key=lambda k: (k[0], k[1], str(k[2])))
+    for seed in range(20):
+        pe = F.pseudo_events(el, groups, keys, U, np.random.default_rng(seed))
+        assert pe["date"].nunique() == 6 and set(pe["date"]) == set(ud)  # pool of 6, 6 events: a permutation
+    # more events than pool days: the first len(pool) distinct, the rest with replacement
+    pool = pd.DatetimeIndex(ud[:5])
+    el7 = F._ev_frame([{"date": ud[0], "asset": "A", "s": 1, "range_pct": 0.95, "vol_pct": 0.93}] * 7)
+    pe = F.pseudo_events(el7, {("A", 1, "bull"): (pool, list(range(7)))}, [("A", 1, "bull")], U, np.random.default_rng(0))
+    assert pe["date"].iloc[:5].nunique() == 5 and set(pe["date"]) <= set(pool)
+
+
+def test_h2e_fallback_scheme_exactly_as_registered():
+    idx, C, U, mem, reg, ev, ud = _toy_h2e(n_days_unwind=6, n_events=1)
+    el, info, rep_ = F.h2e_eligibility(ev, C, U, mem, reg)
+    assert info[0]["level"] == 1 and len(info[0]["pool"]) == 6                  # level 1: regime kept
+    reg2 = reg.copy()
+    for d in ud[2:]:
+        reg2[d - pd.Timedelta(days=1)] = "bear"                                   # only 2 same-regime days left
+    el, info, rep_ = F.h2e_eligibility(ev, C, U, mem, reg2)
+    assert info[0]["level"] == 2 and info[0]["key"][2] is None and len(info[0]["pool"]) == 6
+    idx, C, U, mem, reg, ev, ud = _toy_h2e(n_days_unwind=4, n_events=1)       # only 4 unwind days in total
+    el, info, rep_ = F.h2e_eligibility(ev, C, U, mem, reg)
+    assert len(el) == 0 and rep_["excluded"] == 1 and rep_["excluded_share"] == 1.0
+
+
+def test_h2e_power_gates_excluded_share_and_minimum_counts():
+    base = {"ci90": (0.01, 0.02), "periods": {"2020H2": 0.1, "2021": 0.1, "2022": 0.1},
+            "stat": {"n_events": 150}, "assets_with_controls": 20}
+    ok = {"n_eligible": 150, "assets_eligible": 20, "excluded_share": 0.20}
+    prim = {"p_holm": 0.01, "placebo_p": None}
+    assert F.criteria("H2-E", {**base, "eligibility": ok}, prim)["power"] is True
+    assert "M2_placebo" not in F.criteria("H2-E", {**base, "eligibility": ok}, prim)        # option A
+    for bad in ({**ok, "excluded_share": 0.2001}, {**ok, "n_eligible": 99}, {**ok, "assets_eligible": 14}):
+        assert F.criteria("H2-E", {**base, "eligibility": bad}, prim)["power"] is False
+    assert F.criteria("H2-E", {**base, "stat": {"n_events": 99}, "eligibility": ok}, prim)["power"] is False
+
+
+def test_h2e_null_reproducible_with_seed():
+    P, reg, C, U, mem, ev = _h2e_setup()
+    el, info, _ = F.h2e_eligibility(ev, C, U, mem, reg)
+    fwd = F.fwd_return(P["close"], P["tradable"], 3)
+    by = {a: list(g["date"]) for a, g in ev.groupby("asset")}
+    a = F.h2e_conditional_null(el, info, C, U, mem, reg, fwd, by, runs=4)
+    b = F.h2e_conditional_null(el, info, C, U, mem, reg, fwd, by, runs=4)
+    assert np.array_equal(a, b, equal_nan=True)
+
+
+# ---- amendment F1-1: exhaustive common shift (H1-TS, H2-R) -----------------------------------------------
+def test_common_shift_same_k_for_all_assets_and_keeps_cross_asset_structure():
+    P = synth_panel()
+    z = pd.DataFrame(np.random.default_rng(9).normal(size=(len(P["close"]), 3)), index=P["close"].index, columns=list(F.TS_ASSETS))
+    z["ETH"] = 0.8 * z["BTC"] + 0.2 * z["ETH"]
+    z.iloc[200:260, 2] = np.nan                                       # SOL missing block
+    ev = F.eval_mask(z.index)
+    for k in (21, 333):
+        zs = F.common_shift(z, k)
+        e0, e1 = z[ev].to_numpy(), zs[ev].to_numpy()
+        assert np.array_equal(np.roll(e0, k, axis=0), e1, equal_nan=True)        # one k for every column
+        assert np.isclose(z[ev].corr().loc["BTC", "ETH"], zs[ev].corr().loc["BTC", "ETH"])
+        assert np.isnan(e1).sum(axis=0).tolist() == np.isnan(e0).sum(axis=0).tolist()   # missingness moves intact
+
+
+def test_exhaustive_shift_runs_every_admissible_k_once_and_p_value():
+    P = synth_panel()
+    cols = list(F.TS_ASSETS)
+    fwd = F.fwd_return(P["close"][cols], P["tradable"][cols], 3)
+    sg = F.realized_sigma(P["close"][cols], P["tradable"][cols])
+    z = pd.DataFrame(np.random.default_rng(2).normal(size=fwd.shape), index=fwd.index, columns=cols)
+    n = F.ts_shift_null(z, fwd, sg, 3)
+    T = int(F.eval_mask(z.index).sum())
+    assert n["k"] == list(range(21, T - 21 + 1)) and n["K"] == T - 41 and len(n["null"]) == n["K"]
+    assert len(set(n["k"])) == n["K"]
+    k0 = n["k"][100]
+    assert n["null"][100] == F.ts_panel_stat(F.common_shift(z, k0), fwd, sg, 3)["t_nw"]
+    obs = 0.5
+    assert F.p_value(obs, n["null"], "two-sided") == (1 + np.sum(np.abs(n["null"]) >= obs)) / (1 + n["K"])
+    assert F.p_value(1e9, n["null"], "two-sided") == 1 / (1 + n["K"])          # minimum attainable p
+
+
+def test_h2r_exhaustive_common_shift():
+    P = synth_panel(n_assets=12)
+    C, U = F.crowding(P), F.unwind_parts(P)
+    fwd = F.fwd_return(P["close"], P["tradable"], 5)
+    sg = F.realized_sigma(P["close"], P["tradable"])
+    n = F.h2r_shift_null(C, U, P["members_40"], fwd, sg, 0.8, 5)
+    T = int(F.eval_mask(C.index).sum())
+    assert n["K"] == T - 41 and n["k"][0] == 21 and n["k"][-1] == T - 21
+    assert n["null"][7] == F.h2r_stat(F.common_shift(C, n["k"][7]), U, P["members_40"], fwd, sg, 0.8, 5)["D"]

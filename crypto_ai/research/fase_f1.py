@@ -46,6 +46,8 @@ MATCH_K = 5                    # up to 5 controls per event
 MATCH_MIN_GAP = 10             # control day at least 10 days from the event day
 DECLUSTER = 5                  # same-asset events within 5 days: keep the first
 MIN_EVENTS_H2E, MIN_ASSETS_H2 = 100, 15
+POOL_MIN = 5                   # amendment F1-1: minimum conditional pool size (incl. the event day)
+MAX_EXCLUDED_SHARE = 0.20      # amendment F1-1: more than 20% of events excluded -> not decidable
 MIN_DAYS_H2R = 300
 MIN_SIGN_CHANGES_H1TS = 100
 REGIME_LOOKBACK, REGIME_THRESHOLD = 90, 0.25
@@ -498,27 +500,34 @@ def realized_sigma(close: pd.DataFrame, trad: pd.DataFrame) -> pd.DataFrame:
     return logret(close, trad, 1).rolling(ROLL, min_periods=ROLL_MIN).std(ddof=1)
 
 
-def ts_shift_null(z: pd.DataFrame, fwd: pd.DataFrame, sigma: pd.DataFrame, h: int, trial: str,
-                  runs: int = N_NULL, placebo: bool = False) -> np.ndarray:
-    """Null t-statistics: per run and asset, the evaluation-window signal series is circularly shifted
-    by k ~ U{21, ..., T-21} days (asset order fixed: TS_ASSETS); targets unchanged."""
-    ev = np.where(eval_mask(z.index))[0]
-    zz = z.iloc[ev]
-    T = len(ev)
-    out = np.empty(runs)
-    for r in range(runs):
-        rng = np.random.default_rng(seed_for(trial, r, placebo))
-        sh = {}
-        for a in [c for c in TS_ASSETS if c in zz.columns]:
-            k = int(rng.integers(BOOT_BLOCK, T - BOOT_BLOCK + 1))
-            sh[a] = np.roll(zz[a].to_numpy(float), k)
-        zs = pd.DataFrame(sh, index=zz.index)
-        out[r] = ts_panel_stat(zs.reindex(z.index), fwd, sigma, h)["t_nw"]
-    return out
+def shift_range(T: int) -> range:
+    """Amendment F1-1: ALL admissible common shifts k in {21, ..., T-21} (exhaustive, no seeds)."""
+    return range(BOOT_BLOCK, T - BOOT_BLOCK + 1)
+
+
+def common_shift(frame: pd.DataFrame, k: int) -> pd.DataFrame:
+    """Circularly shift the EVALUATION-day rows of every column by the SAME k (values move together
+    with their NaNs, so cross-asset dependence and each series' missingness pattern move intact);
+    warm-up rows are never moved into, or out of, the evaluation window."""
+    ev = eval_mask(frame.index)
+    arr = frame.to_numpy(float).copy()
+    arr[ev] = np.roll(arr[ev], k, axis=0)
+    return pd.DataFrame(arr, index=frame.index, columns=frame.columns)
+
+
+def ts_shift_null(z: pd.DataFrame, fwd: pd.DataFrame, sigma: pd.DataFrame, h: int) -> dict:
+    """Amendment F1-1 (H1-TS, primary and placebo PL2): exhaustive common-shift null. For every
+    k in shift_range(T) the signal of ALL assets is shifted by the same k over the evaluation days;
+    targets and their validity masks stay in place. Returns {"k": [...], "null": array, "K": K}."""
+    T = int(eval_mask(z.index).sum())
+    ks = list(shift_range(T))
+    null = np.array([ts_panel_stat(common_shift(z, k), fwd, sigma, h)["t_nw"] for k in ks])
+    return {"k": ks, "null": null, "K": len(ks)}
 
 
 def p_value(obs: float, null: np.ndarray, side: str) -> float:
-    """(1 + #(null >= obs)) / (1 + n); two-sided on absolute values."""
+    """(1 + #(null >= obs)) / (1 + n); two-sided on absolute values. With an exhaustive null
+    (amendment F1-1) n = K and the minimum attainable p is 1 / (1 + K)."""
     null = np.asarray(null, float)
     null = null[np.isfinite(null)]
     if side == "two-sided":
@@ -621,11 +630,23 @@ def configs_hash() -> str:
     return hashlib.sha256(CONFIGS_FILE.read_bytes()).hexdigest()
 
 
+AMENDMENT = LOG / "fase_f1_amendment_1.md"
+
+
+def code_hash() -> str:
+    return hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
+
 def _registered() -> bool:
+    """Original protocol + configs registered, AND amendment F1-1 registered with the CURRENT code hash."""
     from . import registry
     ph, ch = protocol_hash(), configs_hash()
-    return any(e["run"] == "fase-f1-protocol-20261129" and ph in e.get("note", "") and ch in e.get("note", "")
-               for e in registry.entries())
+    ah = hashlib.sha256(AMENDMENT.read_bytes()).hexdigest() if AMENDMENT.exists() else None
+    ents = registry.entries()
+    base = any(e["run"] == "fase-f1-protocol-20261129" and ph in e.get("note", "") and ch in e.get("note", "") for e in ents)
+    amd = ah is not None and any(e["run"] == "fase-f1-amendement-1-20261129" and ah in e.get("note", "")
+                                 and code_hash() in e.get("note", "") for e in ents)
+    return base and amd
 
 
 def run_f1(approved: bool = False) -> dict:  # pragma: no cover - only after the user's explicit approval
@@ -638,7 +659,9 @@ def run_f1(approved: bool = False) -> dict:  # pragma: no cover - only after the
     if LEDGER.exists():
         raise PermissionError(f"F1 already run: {LEDGER.read_text()}")
     LEDGER.write_text(json.dumps({"started": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),
-                                  "protocol_sha256": protocol_hash(), "configs_sha256": configs_hash()}))
+                                  "protocol_sha256": protocol_hash(), "configs_sha256": configs_hash(),
+                                  "amendment_1_sha256": hashlib.sha256(AMENDMENT.read_bytes()).hexdigest(),
+                                  "code_sha256": code_hash()}))
     P = build_panel()
     return evaluate_all(P)
 
@@ -681,22 +704,21 @@ def evaluate_config(P: dict, c: Config, regime: pd.Series, C: pd.DataFrame | Non
     fwd = fwd_return(P["close"], P["tradable"], pr["h"])
     if c.trial == "H2-E":
         ev = h2_events(C, U, mem, pr["q"])
-        ev = ev[eval_mask(pd.DatetimeIndex(ev["date"]))] if len(ev) else ev
         by_asset = {a: list(g["date"]) for a, g in ev.groupby("asset")} if len(ev) else {}
-        ctl = match_controls(ev, C, U, mem, regime, by_asset)
-        st = h2e_stat(ev, ctl, fwd)
+        el, info, elig = h2e_eligibility(ev, C, U, mem, regime)         # amendment F1-1: same set for T and null
+        ctl = match_controls(el, C, U, mem, regime, by_asset)
+        st = h2e_stat(el, ctl, fwd)
         ci = date_block_bootstrap(st["values"], st["dates"]) if st["values"] else (float("nan"), float("nan"))
-        assets = int(ev.loc[[bool(c_) for c_ in ctl], "asset"].nunique()) if len(ev) else 0
-        # placebo: unwind days WITHOUT crowding (|C_{t-1}-0.5| < 0.30), s = -sign(OFI_t), same controls rule
+        with_ctl = np.array([bool(x) for x in ctl], bool)
+        assets = int(el.loc[with_ctl, "asset"].nunique()) if len(el) else 0
+        elig.update({"with_controls": int(with_ctl.sum()), "without_controls": int((~with_ctl).sum())})
         pl = _h2_placebo_events(C, U, mem)
-        pl_ctl = match_controls(pl, C, U, mem, regime, by_asset)
-        stp = h2e_stat(pl, pl_ctl, fwd)
         return {"stat": {k: v for k, v in st.items() if k not in ("values", "dates")}, "t_obs": st["T"], "ci90": ci,
-                "n_events_raw": int(len(ev)), "assets_with_controls": assets,
-                "events_without_controls": int(sum(1 for x in ctl if not x)),
+                "n_events_raw": int(len(ev)), "assets_with_controls": assets, "eligibility": elig,
+                "events_without_controls": int((~with_ctl).sum()),
                 "periods": period_signs(st["values"], st["dates"]) if st["values"] else {},
-                "placebo": {"T": stp["T"], "n_events": stp["n_events"]},
-                "_events": ev, "_controls": ctl, "_placebo": (pl, pl_ctl), "_fwd": fwd}
+                "_events": ev, "_eligible": el, "_info": info, "_controls": ctl, "_by_asset": by_asset,
+                "_placebo_events": pl, "_fwd": fwd}
     sig = realized_sigma(P["close"], P["tradable"])
     st = h2r_stat(C, U, mem, fwd, sig, pr["q"], pr["h"])
     vals, dates = _h2r_daily_diff(st)
@@ -735,54 +757,146 @@ def _h2r_daily_diff(st: dict) -> tuple[list[float], list]:
     return vals, dates
 
 
-def h2e_pseudo_null(res: dict, C, U, members, regime, trial="H2-E", runs: int = N_NULL, placebo=False) -> np.ndarray:
-    """Null T: each event is replaced by a pseudo-event on a random evaluation day of the same asset
-    with the same BTC regime (t-1 label), member and tradable, not within 5 days of a real event; the
-    event's sign s is kept; controls by the same rule; seed = 100000 x trial + run."""
-    ev = res["_placebo"][0] if placebo else res["_events"]
-    fwd = res["_fwd"]
+def _h2e_base_masks(C, U, members) -> dict:
+    """Per (asset, s): evaluation day, member & tradable, range and volume percentile >= 0.90, OFI_1 with
+    the event's sign (s=+1: OFI<0; s=-1: OFI>0) and a finite C_{t-1}. Day-t information only."""
+    Cp = C.shift(1)
+    evd = pd.Series(eval_mask(C.index), index=C.index)
+    out = {}
+    for a in C.columns:
+        base = members[a].reindex(C.index).fillna(False).astype(bool) & evd \
+            & (U["range_pct"][a] >= UNWIND_PCT) & (U["vol_pct"][a] >= UNWIND_PCT) & Cp[a].notna()
+        out[(a, 1)] = (base & (U["ofi1"][a] < 0)).fillna(False)
+        out[(a, -1)] = (base & (U["ofi1"][a] > 0)).fillna(False)
+    return out
+
+
+def h2e_eligibility(ev: pd.DataFrame, C, U, members, regime) -> tuple[pd.DataFrame, list[dict], dict]:
+    """Amendment F1-1 conditional pools with the registered fall-back:
+    level 1 = base mask AND same BTC regime (label t-1); if < 5 days: level 2 = base mask only;
+    if still < 5 days: the event is EXCLUDED from both the observed T and the null.
+    Events are sorted by (asset, date); pools are sorted by date. Returns (eligible events, per-event
+    info {level, key, pool}, report)."""
+    ev = ev.sort_values(["asset", "date"]).reset_index(drop=True)
     regp = regime.shift(1).reindex(C.index)
-    by_asset = {a: list(g["date"]) for a, g in res["_events"].groupby("asset")} if len(res["_events"]) else {}
-    pools = {}
-    for a in ev["asset"].unique() if len(ev) else []:
-        m = members[a].reindex(C.index).fillna(False).astype(bool) & pd.Series(eval_mask(C.index), index=C.index)
-        for d0 in by_asset.get(a, []):
-            m &= pd.Series(np.abs((C.index - d0).days) > DECLUSTER, index=C.index)
-        m &= U["range_pct"][a].notna() & U["vol_pct"][a].notna()
-        pools[a] = m
+    base = _h2e_base_masks(C, U, members)
+    keep, info = [], []
+    levels = {1: 0, 2: 0, "excluded": 0}
+    for _, e in ev.iterrows():
+        a, sgn, t = e["asset"], int(e["s"]), e["date"]
+        m = base[(a, sgn)]
+        g = regp.get(t)
+        p1 = C.index[(m & (regp == g)).to_numpy()] if isinstance(g, str) else C.index[:0]
+        if len(p1) >= POOL_MIN:
+            keep.append(True)
+            info.append({"level": 1, "key": (a, sgn, g), "pool": p1})
+            levels[1] += 1
+            continue
+        p2 = C.index[m.to_numpy()]
+        if len(p2) >= POOL_MIN:
+            keep.append(True)
+            info.append({"level": 2, "key": (a, sgn, None), "pool": p2})
+            levels[2] += 1
+            continue
+        keep.append(False)
+        levels["excluded"] += 1
+    el = ev[np.array(keep, bool)].reset_index(drop=True) if len(ev) else ev
+    n = len(ev)
+    sizes = {lv: [len(x["pool"]) for x in info if x["level"] == lv] for lv in (1, 2)}
+    share = {}
+    for x in info:
+        share.setdefault(x["key"], [len(x["pool"]), 0])[1] += 1
+    ratios = [ps / ne for ps, ne in share.values()]
+    rep_ = {"n_events": n, "level1": levels[1], "level2": levels[2], "excluded": levels["excluded"],
+            "excluded_share": levels["excluded"] / n if n else 1.0, "n_eligible": len(el),
+            "assets_eligible": int(el["asset"].nunique()) if len(el) else 0,
+            "pool_size": {lv: ({"min": int(min(v)), "median": float(np.median(v)), "max": int(max(v))} if v else None)
+                          for lv, v in sizes.items()},
+            "pool_per_event_ratio": ({"min": float(min(ratios)), "median": float(np.median(ratios))} if ratios else None),
+            "n_pools": len(share)}
+    return el, info, rep_
+
+
+def h2e_conditional_null(el: pd.DataFrame, info: list[dict], C, U, members, regime, fwd, real_by_asset: dict,
+                         runs: int = N_NULL, trial: str = "H2-E") -> np.ndarray:
+    """Amendment F1-1 null for H2-E: each ELIGIBLE event is replaced by a day from its own conditional
+    pool (real event days included). Events sharing a pool get distinct days via one
+    rng.permutation of the pool per run (without replacement); only when a pool has fewer days than
+    events sharing it are the remaining events drawn with replacement. Pools in sorted key order,
+    events in (asset, date) order; seed = 100000 x 13 + run. Sign s kept; controls by the registered
+    rule; T recomputed exactly as for the observed events."""
+    groups: dict = {}
+    for i, x in enumerate(info):
+        groups.setdefault(x["key"], (x["pool"], []))[1].append(i)
+    keys = sorted(groups, key=lambda k: (k[0], k[1], "" if k[2] is None else str(k[2])))
     out = np.empty(runs)
     for r in range(runs):
-        rng = np.random.default_rng(seed_for(trial, r, placebo))
+        pe = pseudo_events(el, groups, keys, U, np.random.default_rng(seed_for(trial, r)))
+        out[r] = h2e_stat(pe, match_controls(pe, C, U, members, regime, real_by_asset), fwd)["T"]
+    return out
+
+
+def pseudo_events(el: pd.DataFrame, groups: dict, keys: list, U: dict, rng: np.random.Generator) -> pd.DataFrame:
+    assign = {}
+    for k in keys:
+        pool, idxs = groups[k]
+        perm = rng.permutation(len(pool))
+        for j, i in enumerate(idxs):
+            assign[i] = pool[perm[j]] if j < len(pool) else pool[int(rng.integers(0, len(pool)))]
+    rows = []
+    for i in range(len(el)):
+        a, d = el.at[i, "asset"], assign[i]
+        rows.append({"date": d, "asset": a, "s": int(el.at[i, "s"]),
+                     "range_pct": float(U["range_pct"].at[d, a]), "vol_pct": float(U["vol_pct"].at[d, a])})
+    return _ev_frame(rows)
+
+
+def h2e_placebo_matched(pl: pd.DataFrame, C, U, members, regime, fwd, real_by_asset: dict,
+                        runs: int = N_NULL) -> dict:
+    """DESCRIPTIVE ONLY (amendment F1-1, option A; no admission role). Placebo events (unwind days
+    without crowding) versus a matched null: per placebo event a pool of evaluation days of the same
+    asset, member & tradable, same BTC regime (t-1), |range_pct - range_pct_e| <= 0.05 and
+    |vol_pct - vol_pct_e| <= 0.05 (no crowding or OFI condition). Events whose pool has < 5 days are
+    excluded from the placebo T and its null alike. One day drawn per event and run (seed =
+    100000 x 23 + run)."""
+    pl = pl.sort_values(["asset", "date"]).reset_index(drop=True) if len(pl) else pl
+    regp = regime.shift(1).reindex(C.index)
+    evd = pd.Series(eval_mask(C.index), index=C.index)
+    pools, keep = [], []
+    for _, e in pl.iterrows():
+        a = e["asset"]
+        m = members[a].reindex(C.index).fillna(False).astype(bool) & evd & (regp == regp.get(e["date"])) \
+            & ((U["range_pct"][a] - e["range_pct"]).abs() <= MATCH_TOL) & ((U["vol_pct"][a] - e["vol_pct"]).abs() <= MATCH_TOL)
+        pool = C.index[m.fillna(False).to_numpy()]
+        keep.append(len(pool) >= POOL_MIN)
+        if keep[-1]:
+            pools.append(pool)
+    el = pl[np.array(keep, bool)].reset_index(drop=True) if len(pl) else pl
+    obs = h2e_stat(el, match_controls(el, C, U, members, regime, real_by_asset), fwd)
+    null = np.empty(runs)
+    for r in range(runs):
+        rng = np.random.default_rng(seed_for("H2-E", r, placebo=True))
         rows = []
-        for _, e in ev.iterrows():
-            pool = C.index[(pools[e["asset"]] & (regp == regp.get(e["date"]))).to_numpy()]
-            if len(pool) == 0:
-                continue
-            d = pool[int(rng.integers(0, len(pool)))]
-            rows.append({"date": d, "asset": e["asset"], "s": e["s"], "range_pct": float(U["range_pct"].at[d, e["asset"]]),
-                         "vol_pct": float(U["vol_pct"].at[d, e["asset"]])})
+        for i in range(len(el)):
+            a, d = el.at[i, "asset"], pools[i][int(rng.integers(0, len(pools[i])))]
+            rows.append({"date": d, "asset": a, "s": int(el.at[i, "s"]),
+                         "range_pct": float(U["range_pct"].at[d, a]), "vol_pct": float(U["vol_pct"].at[d, a])})
         pe = _ev_frame(rows)
-        out[r] = h2e_stat(pe, match_controls(pe, C, U, members, regime, by_asset), fwd)["T"]
-    return out
+        null[r] = h2e_stat(pe, match_controls(pe, C, U, members, regime, real_by_asset), fwd)["T"]
+    return {"T": obs["T"], "n_events": obs["n_events"], "n_placebo_events": int(len(pl)), "n_eligible": int(len(el)),
+            "p_descriptive": p_value(obs["T"], null, "greater"), "null": null}
 
 
-def h2r_shift_null(C, U, members, fwd, sigma, q, h, runs: int = N_NULL) -> np.ndarray:
-    """Null D: per run and asset (column order), the crowding values ON EVALUATION DAYS are circularly
-    shifted among the evaluation days by k ~ U{21, ..., T-21} (warm-up values never move into the
-    evaluation window); seed = 100000 x 14 + run."""
-    ev = eval_mask(C.index)
-    T = int(ev.sum())
-    out = np.empty(runs)
-    for r in range(runs):
-        rng = np.random.default_rng(seed_for("H2-R", r))
-        sh = {}
-        for a in C.columns:
-            arr = C[a].to_numpy(float).copy()
-            arr[ev] = np.roll(arr[ev], int(rng.integers(BOOT_BLOCK, T - BOOT_BLOCK + 1)))
-            sh[a] = arr
-        Cs = pd.DataFrame(sh, index=C.index)
-        out[r] = h2r_stat(Cs, U, members, fwd, sigma, q, h)["D"]
-    return out
+def h2r_shift_null(C, U, members, fwd, sigma, q, h) -> dict:
+    """Amendment F1-1 (H2-R): exhaustive common-shift null. For every k in shift_range(T) the crowding
+    values C of ALL assets on evaluation-day rows are shifted by the same k; warm-up rows are never
+    moved. As in the observed statistic, the first evaluation day uses C_{t-1} of the last warm-up day
+    (a feature value, allowed by W-a), which is not part of the shifted data.
+    Returns {"k": [...], "null": array, "K": K}."""
+    T = int(eval_mask(C.index).sum())
+    ks = list(shift_range(T))
+    null = np.array([h2r_stat(common_shift(C, k), U, members, fwd, sigma, q, h)["D"] for k in ks])
+    return {"k": ks, "null": null, "K": len(ks)}
 
 
 def evaluate_all(P: dict) -> dict:  # pragma: no cover - the F1 run (approval required via run_f1)
@@ -797,29 +911,38 @@ def evaluate_all(P: dict) -> dict:  # pragma: no cover - the F1 run (approval re
         if not c.primary:
             continue
         pr, side = c.params, SIDES[c.trial]
-        if c.trial == "H1-XS":
+        extra = {}
+        if c.trial == "H1-XS":                                         # unchanged: seeded within-day permutation
             null = xs_perm_null(r["_signal"]["signal"], r["_fwd"], r["_signal"]["members"], pr["h"], c.trial)
             pl_null = xs_perm_null(r["_signal"]["placebo_volume"], r["_fwd"], r["_signal"]["members"], pr["h"], c.trial, placebo=True)
             pl_p = p_value(r["placebo_volume"]["t_nw"], pl_null, "two-sided")
-        elif c.trial == "H1-TS":
-            null = ts_shift_null(r["_signal"]["signal"], r["_fwd"], r["_sigma"], pr["h"], c.trial)
-            pl_null = ts_shift_null(r["_signal"]["placebo_volume"], r["_fwd"], r["_sigma"], pr["h"], c.trial, placebo=True)
+            extra["null_method"] = "within-day permutation, 999 seeded runs"
+        elif c.trial == "H1-TS":                                       # amendment F1-1: exhaustive common shift
+            n = ts_shift_null(r["_signal"]["signal"], r["_fwd"], r["_sigma"], pr["h"])
+            npl = ts_shift_null(r["_signal"]["placebo_volume"], r["_fwd"], r["_sigma"], pr["h"])
+            null, pl_null = n["null"], npl["null"]
             pl_p = p_value(r["placebo_volume"]["t_nw"], pl_null, "two-sided")
-        elif c.trial == "H2-E":
+            extra.update({"null_method": "exhaustive common shift (no seeds)", "K": n["K"], "k": n["k"],
+                          "min_attainable_p": 1 / (1 + n["K"])})
+        elif c.trial == "H2-E":                                        # amendment F1-1: conditional null
             mem = P[f"members_{pr['top_n']}"]
-            null = h2e_pseudo_null(r, C, U, mem, regime)
-            pl_null = h2e_pseudo_null(r, C, U, mem, regime, placebo=True)
-            pl_p = p_value(r["placebo"]["T"], pl_null, "greater")
-        else:
+            null = h2e_conditional_null(r["_eligible"], r["_info"], C, U, mem, regime, r["_fwd"], r["_by_asset"])
+            plc = h2e_placebo_matched(r["_placebo_events"], C, U, mem, regime, r["_fwd"], r["_by_asset"])
+            pl_null, pl_p = None, None                                 # option A: placebo descriptive only
+            extra.update({"null_method": "conditional pseudo-events, 999 seeded runs",
+                          "placebo_descriptive": {k: (v if k != "null" else [float(x) for x in v]) for k, v in plc.items()}})
+        else:                                                          # amendment F1-1: exhaustive common shift
             mem = P[f"members_{pr['top_n']}"]
-            null = h2r_shift_null(C, U, mem, r["_fwd"], r["_sigma"], pr["q"], pr["h"])
-            pl_null, pl_p = None, None
+            n = h2r_shift_null(C, U, mem, r["_fwd"], r["_sigma"], pr["q"], pr["h"])
+            null, pl_null, pl_p = n["null"], None, None
+            extra.update({"null_method": "exhaustive common shift (no seeds)", "K": n["K"], "k": n["k"],
+                          "min_attainable_p": 1 / (1 + n["K"])})
         p = p_value(r["t_obs"], null, side)
         prim_p[c.trial] = p
         out["primary"][c.trial] = {"config": c.id, "p": p, "side": side, "placebo_p": pl_p,
                                    "null_quantiles": {q_: float(np.nanquantile(null, q_)) for q_ in (0.025, 0.05, 0.5, 0.95, 0.975)},
                                    "null": [float(x) for x in null],
-                                   "placebo_null": None if pl_null is None else [float(x) for x in pl_null]}
+                                   "placebo_null": None if pl_null is None else [float(x) for x in pl_null], **extra}
     hol = S.holm(prim_p)
     trad = P["tradable"]
     ts_mem = trad[[a for a in TS_ASSETS if a in trad.columns]]
@@ -837,7 +960,8 @@ def evaluate_all(P: dict) -> dict:  # pragma: no cover - the F1 run (approval re
 
 
 def criteria(trial: str, r: dict, prim: dict, cov: dict | None = None) -> dict:
-    """M1-M6 and the power gates exactly as registered (fase_f1_protocol.md, section 7).
+    """M1-M6 and the power gates as registered (fase_f1_protocol.md section 7, amended by
+    fase_f1_amendment_1.md: H2-E without M2; H2-E power after the conditional-pool exclusion).
     M5 (D2): every NaN share in `cov` <= 5% per year (when coverage is supplied)."""
     c = {"M1_holm": prim["p_holm"] < 0.05}
     if cov is not None:
@@ -852,12 +976,14 @@ def criteria(trial: str, r: dict, prim: dict, cov: dict | None = None) -> dict:
         c["M6_periods"] = sum(np.sign(per[k]) == sgn for k in per if np.isfinite(per[k])) >= 2 and np.sign(per.get("2022", np.nan)) == sgn
         if trial == "H1-TS":
             c["power"] = r["sign_changes"] >= MIN_SIGN_CHANGES_H1TS
-    elif trial == "H2-E":
-        c["M2_placebo"] = prim["placebo_p"] is not None and prim["placebo_p"] > 0.20
+    elif trial == "H2-E":                                              # amendment F1-1: no M2 (placebo descriptive)
         c["M4_ci"] = np.isfinite(r["ci90"][0]) and r["ci90"][0] > 0
         per = r["periods"]
         c["M6_periods"] = sum(per.get(k, np.nan) > 0 for k in PERIODS) >= 2 and per.get("2022", np.nan) > 0
-        c["power"] = r["stat"]["n_events"] >= MIN_EVENTS_H2E and r["assets_with_controls"] >= MIN_ASSETS_H2
+        el = r["eligibility"]
+        c["power"] = (el["n_eligible"] >= MIN_EVENTS_H2E and el["assets_eligible"] >= MIN_ASSETS_H2
+                      and el["excluded_share"] <= MAX_EXCLUDED_SHARE
+                      and r["stat"]["n_events"] >= MIN_EVENTS_H2E and r["assets_with_controls"] >= MIN_ASSETS_H2)
     else:
         c["M4_ci"] = np.isfinite(r["ci90"][0]) and r["ci90"][0] > 0
         per = r["periods"]
