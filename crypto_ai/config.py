@@ -32,11 +32,28 @@ class StrategiesConfig:
 
 
 @dataclass
+class EnsembleConfig:
+    """Used only with portfolio.weighting = "ensemble" (see core/ensemble.py)."""
+    method: str = "mean"          # mean | trimmed_mean | median | cluster_vote | quality_cluster_vote
+    members: list = field(default_factory=list)          # agent labels; empty = every agent that signals
+    member_weights: dict = field(default_factory=dict)   # label -> weight (default 1)
+    trim: float = 0.2             # trimmed_mean: share dropped at EACH end
+    clusters: dict = field(default_factory=dict)         # label -> cluster id (cluster methods)
+    cluster_weights: dict = field(default_factory=dict)  # cluster id -> weight, fixed before use;
+                                                         # empty + quality_cluster_vote = online quality
+    quality_halflife: int = 168   # online quality: EWMA half-life in bars
+    quality_min_obs: int = 500    # online quality: bars before a cluster's record counts
+    on_missing: str = "zero"      # member without a valid signal: "zero" (neutral, weights unchanged)
+                                  # or "exclude" (weight 0, the rest renormalised); always reported
+
+
+@dataclass
 class PortfolioConfig:
     perf_halflife: int = 168
     min_weight: float = 0.05
     regime_tilt: float = 0.5
-    weighting: str = "adaptive"  # adaptive (performance + regime) | equal
+    weighting: str = "adaptive"  # adaptive (performance + regime) | equal | robust | ensemble
+    ensemble: EnsembleConfig = field(default_factory=EnsembleConfig)
 
 
 @dataclass

@@ -148,50 +148,8 @@ def perf_div_weights(sleeves: pd.DataFrame, members: list[str], metrics: pd.Data
     return dict(zip(members, map(float, w)))
 
 
-# ---- combination rules ---------------------------------------------------------------------------
-def combine(S: np.ndarray, rule: str, weights: np.ndarray | None = None, cluster_ids: np.ndarray | None = None,
-            cluster_weights: dict[int, float] | None = None, trim: float = 0.2) -> np.ndarray:
-    """S: bars x members signal matrix (members not selected at a bar carry weight 0).
-    Returns one signal in [-1, 1] per bar."""
-    T, N = S.shape
-    W = np.ones((T, N)) if weights is None else (np.broadcast_to(weights, (T, N)) if np.ndim(weights) == 1 else weights)
-    active = W > 0
-    if rule == "mean":
-        tot = W.sum(axis=1)
-        out = np.where(tot > 0, (S * W).sum(axis=1) / np.where(tot > 0, tot, 1), 0.0)
-    elif rule == "median":
-        X = np.where(active, S, np.nan)
-        out = np.nan_to_num(np.nanmedian(X, axis=1)) if N else np.zeros(T)
-    elif rule == "trimmed":
-        X = np.where(active, S, np.nan)
-        Xs = np.sort(X, axis=1)                 # nan sorted last
-        k = active.sum(axis=1)
-        out = np.zeros(T)
-        for t in range(T):
-            m = int(k[t])
-            if m == 0:
-                continue
-            cut = int(math.floor(trim * m))
-            vals = Xs[t, cut:m - cut] if m - 2 * cut > 0 else Xs[t, :m]
-            out[t] = float(np.mean(vals))
-    elif rule == "cluster":
-        if cluster_ids is None:
-            raise ValueError("cluster rule needs cluster_ids")
-        votes, cw = [], []
-        for c in np.unique(cluster_ids):
-            m = cluster_ids == c
-            Wc = W[:, m]
-            tot = Wc.sum(axis=1)
-            v = np.where(tot > 0, (S[:, m] * Wc).sum(axis=1) / np.where(tot > 0, tot, 1), np.nan)
-            votes.append(v)
-            cw.append((cluster_weights or {}).get(int(c), 1.0))
-        V = np.column_stack(votes)
-        Wv = np.where(np.isnan(V), 0.0, np.array(cw))
-        tot = Wv.sum(axis=1)
-        out = np.where(tot > 0, np.nan_to_num(V * Wv).sum(axis=1) / np.where(tot > 0, tot, 1), 0.0)
-    else:
-        raise ValueError(f"unknown rule {rule!r}")
-    return np.clip(out, -1, 1)
+# ---- combination rules: the core implementation (one source of truth) ------------------------------
+from ..core.ensemble import combine  # noqa: E402,F401  (re-exported for research code)
 
 
 class EnsembleSignal(Strategy):

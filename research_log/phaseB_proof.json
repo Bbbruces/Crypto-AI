@@ -1,0 +1,36 @@
+{
+ "parity": {
+  "development": {
+   "bars": 10942,
+   "equity_identical": true,
+   "targets_identical": true,
+   "max_abs_equity_diff": 0.0
+  },
+  "validation": {
+   "bars": 3283,
+   "equity_identical": true,
+   "targets_identical": true,
+   "max_abs_equity_diff": 0.0
+  }
+ },
+ "research_reproduction": {
+  "M8 top 15 gediversifieerd": {
+   "max_abs_return_diff": 5.221517662690189e-16
+  },
+  "M9 gediversifieerd mediaan": {
+   "max_abs_return_diff": 9.974659986866641e-17
+  },
+  "M10 gediversifieerd trimmed mean": {
+   "max_abs_return_diff": 9.980080997729068e-17
+  },
+  "M11 gediversifieerd clusterstem": {
+   "max_abs_return_diff": 5.392821605942899e-16
+  },
+  "M14 clusters kwaliteitsgewogen": {
+   "max_abs_return_diff": 5.100087019371813e-16
+  },
+  "M6 alle 70": {
+   "max_abs_return_diff": 5.208507236620363e-16
+  }
+ }
+}

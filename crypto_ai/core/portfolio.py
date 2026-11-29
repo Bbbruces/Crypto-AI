@@ -217,3 +217,105 @@ class RobustPortfolioManager:
     def state(self) -> dict:
         return {"weights": dict(self.weights), "n_obs": dict(self.n_obs), "mean": dict(self.mean),
                 "var": dict(self.var)}
+
+
+class EnsemblePortfolioManager:
+    """Combines agent signals with a configurable ensemble rule (core/ensemble.py).
+
+    Input hygiene, always reported in ``last_diagnostics[asset]`` and counted in ``anomalies``:
+      * missing member signal or invalid value (NaN, inf, not a number): treated per ``on_missing``
+        ("zero" keeps the weights and uses a neutral 0; "exclude" gives weight 0 and renormalises)
+      * extreme value outside [-1, 1]: clipped
+      * signals from agents that are not members: ignored
+    The returned weights are the EFFECTIVE member weights of this bar. The Risk Manager decides the
+    final position independently, as for every other Portfolio Manager.
+    """
+
+    def __init__(self, cfg, bars_per_year: int = 2190):
+        from dataclasses import asdict, is_dataclass
+
+        from ..config import EnsembleConfig
+        from .ensemble import AGGREGATORS, ALIASES, ClusterQuality
+        if isinstance(cfg, dict):
+            cfg = EnsembleConfig(**cfg)
+        self.cfg = cfg
+        self.method = ALIASES.get(cfg.method, cfg.method)
+        if self.method not in AGGREGATORS:
+            raise ValueError(f"unknown ensemble method {cfg.method!r}; known: {sorted(AGGREGATORS)}")
+        if cfg.on_missing not in ("zero", "exclude"):
+            raise ValueError("ensemble.on_missing must be 'zero' or 'exclude'")
+        if self.method in ("cluster_vote", "quality_cluster_vote"):
+            missing = [m for m in cfg.members if m not in cfg.clusters]
+            if not cfg.clusters or missing:
+                raise ValueError(f"cluster methods need a cluster id for every member; missing: {missing[:5]}")
+        self.online_quality = self.method == "quality_cluster_vote" and not cfg.cluster_weights
+        self.quality = ClusterQuality(cfg.quality_halflife, cfg.quality_min_obs, bars_per_year) if self.online_quality else None
+        self.last_diagnostics: dict[str, dict] = {}
+        self.anomalies = {"missing": 0, "invalid": 0, "clipped": 0, "ignored": 0}
+        self._cfg_dict = asdict(cfg) if is_dataclass(cfg) else dict(cfg)
+
+    def sharpe(self, asset: str, agent: str) -> float:
+        """Interface of the other managers (analyst payload); the ensemble does not track agents."""
+        return 0.0
+
+    def _inputs(self, signals: dict[str, float]):
+        members = list(self.cfg.members) or list(signals)
+        values, weights = np.zeros(len(members)), np.zeros(len(members))
+        diag = {"missing": [], "invalid": [], "clipped": [], "ignored": sorted(set(signals) - set(members))}
+        for i, m in enumerate(members):
+            w = float(self.cfg.member_weights.get(m, 1.0))
+            if m not in signals:
+                diag["missing"].append(m)
+                ok = False
+            else:
+                v = signals[m]
+                ok = isinstance(v, (int, float, np.floating, np.integer)) and not isinstance(v, bool) and math.isfinite(float(v))
+                if not ok:
+                    diag["invalid"].append(m)
+                else:
+                    v = float(v)
+                    if v > 1.0 or v < -1.0:
+                        diag["clipped"].append(m)
+                        v = min(1.0, max(-1.0, v))
+                    values[i] = v
+            weights[i] = w if ok or self.cfg.on_missing == "zero" else 0.0
+        for k in self.anomalies:
+            self.anomalies[k] += len(diag[k])
+        return members, values, weights, diag
+
+    def combine(self, asset: str, signals: dict[str, float], affinities, regime: str,
+                bar_return: float) -> tuple[float, dict[str, float]]:
+        from .ensemble import cluster_votes, combine
+        if not signals and not self.cfg.members:
+            return 0.0, {}
+        members, values, weights, diag = self._inputs(signals)
+        cids = np.array([self.cfg.clusters.get(m) for m in members], dtype=object) if self.method in (
+            "cluster_vote", "quality_cluster_vote") else None
+        cw = {k if not str(k).isdigit() else int(k): float(v) for k, v in self.cfg.cluster_weights.items()} or None
+        if self.quality is not None:
+            self.quality.update(asset, bar_return)                       # returns up to this bar only
+            cw, diag["quality_fallback"] = self.quality.weights(asset, list(dict.fromkeys(cids.tolist())))
+        exp = float(combine(values[None, :], self.method, weights, cids, cw, self.cfg.trim)[0])
+        if self.quality is not None:
+            self.quality.record_votes(asset, cluster_votes(values, weights, cids))
+        eff = self._effective_weights(members, values, weights, cids, cw)
+        diag["weights_changed"] = bool(diag["missing"] or diag["invalid"]) and self.cfg.on_missing == "exclude"
+        self.last_diagnostics[asset] = diag
+        return exp, eff
+
+    def _effective_weights(self, members, values, weights, cids, cw) -> dict[str, float]:
+        tot = weights.sum()
+        if self.method not in ("cluster_vote", "quality_cluster_vote"):
+            return {m: (float(w / tot) if tot > 0 else 0.0) for m, w in zip(members, weights)}
+        out = {}
+        clusters = [c for c in dict.fromkeys(cids.tolist()) if weights[cids == c].sum() > 0]
+        cwt = {c: float((cw or {}).get(c, 1.0)) for c in clusters}
+        total_c = sum(cwt.values())
+        for m, w, c in zip(members, weights, cids):
+            ct = weights[cids == c].sum()
+            out[m] = float(w / ct * cwt.get(c, 0.0) / total_c) if ct > 0 and total_c > 0 else 0.0
+        return out
+
+    def state(self) -> dict:
+        return {"config": self._cfg_dict, "anomalies": dict(self.anomalies),
+                "quality": self.quality.state() if self.quality else None}

@@ -39,7 +39,10 @@ class Engine:
         r, p, pp = cfg.risk, cfg.portfolio, cfg.perps
         self.venue = venue
         weighting = weighting or p.weighting
-        if weighting == "robust":
+        if weighting == "ensemble":
+            from .portfolio import EnsemblePortfolioManager
+            self.portfolio = EnsemblePortfolioManager(p.ensemble, bars_per_year(cfg.market.timeframe))
+        elif weighting == "robust":
             self.portfolio = RobustPortfolioManager(bars_per_year=bars_per_year(cfg.market.timeframe),
                                                     long_only=not (r.allow_short or pp.enabled),
                                                     cost_bps=(pp.taker_fee_bps + pp.slippage_bps) if pp.enabled

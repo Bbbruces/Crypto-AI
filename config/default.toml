@@ -19,7 +19,19 @@ champion_file = ""         # pad naar champion.json uit `crypto-ai tournament` (
 perf_halflife = 168        # bars, voor exponentieel gewogen strategie-prestatie
 min_weight = 0.05          # elke strategie houdt een minimale stem
 regime_tilt = 0.5          # 0 = regime negeren, 1 = volledig regime-gestuurd
-weighting = "adaptive"     # adaptive | equal (champion.json zet dit op equal, zoals getest)
+weighting = "adaptive"     # adaptive | equal | robust | ensemble (champion.json zet dit op equal, zoals getest)
+
+# Alleen gebruikt bij weighting = "ensemble" (core/ensemble.py). Voorbeeld, standaard uit:
+# [portfolio.ensemble]
+# method = "mean"            # mean | trimmed_mean | median | cluster_vote | quality_cluster_vote
+# members = []               # agent-labels; leeg = alle agenten die een signaal geven
+# member_weights = {}        # label -> gewicht (standaard 1)
+# trim = 0.2                 # trimmed_mean: aandeel dat aan BEIDE kanten wegvalt
+# clusters = {}              # label -> cluster-id (verplicht voor de cluster-methoden)
+# cluster_weights = {}       # cluster-id -> gewicht, vooraf vastgelegd; leeg + quality_cluster_vote = online kwaliteit
+# quality_halflife = 168     # online kwaliteit: EWMA-halfwaardetijd in bars
+# quality_min_obs = 500      # online kwaliteit: bars voordat een cluster meetelt
+# on_missing = "zero"        # ontbrekend/ongeldig signaal: "zero" (neutraal, gewichten gelijk) of "exclude" (gewicht 0); altijd gerapporteerd
 
 [risk]
 target_annual_vol = 0.40
