@@ -95,7 +95,7 @@ def carry_e(perp: pd.DataFrame, high: pd.DataFrame, spot: pd.DataFrame, funding:
 
     for t in range(len(idx)):
         rec = {"funding": 0.0, "basis": 0.0, "costs": 0.0, "liquidations": 0, "topups": 0, "capped": 0, "orders": 0,
-               "min_dist_sigma": np.nan, "stale": False}
+               "min_dist_sigma": np.nan, "stale": False, "turnover": 0.0}   # turnover: diagnostic only
         equity_prev = cash + sum(p["S"] + p["Me"] for p in pos.values()) + sum(v for _, v in pending_spot)
         n_missing = int((alive_prev[t] & ~priced[t]).sum()) if t > 0 else 0
         outage = n_missing >= 5 and alive_prev[t].sum() > 0 and n_missing / alive_prev[t].sum() >= 0.10
@@ -157,6 +157,7 @@ def carry_e(perp: pd.DataFrame, high: pd.DataFrame, spot: pd.DataFrame, funding:
                         cc = cost(phi * p["S"], SADV[t, j], sig, True) + cost(phi * N, ADV[t, j], sig)
                         rec["costs"] -= cc
                         rec["topups"] += 1
+                        rec["turnover"] += phi * (p["S"] + N)
                         p["Me"] = p["Me"] + phi * p["S"] - cc
                         p["S"] *= 1 - phi
                         p["N0"], p["pe"], p["M"] = (1 - phi) * N, P[t, j], p["Me"]
@@ -172,6 +173,7 @@ def carry_e(perp: pd.DataFrame, high: pd.DataFrame, spot: pd.DataFrame, funding:
                     rec["capped"] += int(p["S"] * cfg.capital > c.adv_cap * SADV[t, j]) + int(N * cfg.capital > c.adv_cap * ADV[t, j])
                     cash += p["S"] + p["Me"] - cc
                     rec["costs"] -= cc
+                    rec["turnover"] += p["S"] + N
                     episodes[p["ep"]]["exit"], episodes[p["ep"]]["reason"] = t, "rule"
                     del pos[j]
             # entries
@@ -200,12 +202,18 @@ def carry_e(perp: pd.DataFrame, high: pd.DataFrame, spot: pd.DataFrame, funding:
                 m = n / cfg.leverage
                 cash -= n + m
                 rec["costs"] -= cc
+                rec["turnover"] += 2 * n
                 pos[j] = {"S": n - cc / 2, "N0": n, "pe": P[t, j], "M": m - cc / 2, "Me": m - cc / 2, "last_ps": SP[t, j],
                           "last_pp": P[t, j], "missing": 0, "ep": len(episodes), "sched_exit": te if te is not None else 10**9}
                 episodes.append({"asset": cols[j], "entry": t, "exit": None, "reason": None})
         equity = cash + sum(p["S"] + p["Me"] for p in pos.values()) + sum(v for _, v in pending_spot)
         rec["ret"] = equity / equity_prev - 1 if equity_prev > 0 else 0.0
         rec["positions"] = len(pos)
+        long_ = sum(p["S"] for p in pos.values()) + sum(v for _, v in pending_spot)
+        short_ = sum(p["N0"] * (p["last_pp"] / p["pe"]) for p in pos.values())
+        rec["gross_exposure"] = (long_ + short_) / equity if equity > 0 else 0.0     # diagnostic only
+        rec["net_exposure"] = (long_ - short_) / equity if equity > 0 else 0.0
+        rec["turnover"] = rec["turnover"] / equity_prev if equity_prev > 0 else 0.0
         rows.append(rec)
     for e in episodes:
         if e["exit"] is None:

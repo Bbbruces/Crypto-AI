@@ -129,7 +129,8 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
     for t in range(len(idx)):
         rec = {"ret": 0.0, "gross_ret": 0.0, "costs": 0.0, "funding": 0.0, "delist_loss": 0.0,
                "data_outage": False, "missing_held": 0,
-               "orders": 0, "capped": 0, "order_pct_adv_max": 0.0, "order_pct_adv_mean": np.nan}
+               "orders": 0, "capped": 0, "order_pct_adv_max": 0.0, "order_pct_adv_mean": np.nan,
+               "turnover": 0.0}                  # diagnostic only: traded notional / equity
         have = np.isfinite(px[t])
         if t > 0:
             # return since the last known close (catches up after a data gap); 0 while missing
@@ -177,6 +178,7 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
                 if ADV[t, i] > 0 and np.isfinite(ADV[t, i]):
                     pcts.append(abs(capped) / ADV[t, i])
                 cost += cfg.costs.cost(capped, ADV[t, i], SIG[t, i])
+                rec["turnover"] += abs(capped) / equity
                 w[i] += capped / equity
             if pcts:
                 rec["order_pct_adv_max"], rec["order_pct_adv_mean"] = float(max(pcts)), float(np.mean(pcts))

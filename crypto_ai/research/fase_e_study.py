@@ -44,8 +44,11 @@ def panels(period: str) -> dict:
     if cache.exists():
         return pickle.loads(cache.read_bytes())
     import crypto_ai.research.fase_d_study as D
-    D.END = pd.Timestamp(end, tz="UTC")                            # build up to this period's end only
-    p = _build_panels()
+    if period == "development" and D.PANEL_CACHE.exists() and D.END == pd.Timestamp(end, tz="UTC"):
+        p = D.load_panels()            # the phase-D panel: same _build_panels, same end (2023-01-01); no network
+    else:
+        D.END = pd.Timestamp(end, tz="UTC")                        # build up to this period's end only
+        p = _build_panels()
     for n in (20, 40, 60):
         p[f"members_{n}"] = membership(p["close"], p["quote_volume"],
                                        PITConfig(top_n=n, min_dollar_volume=5e6, volume_window=30, min_history_days=60))
@@ -54,8 +57,17 @@ def panels(period: str) -> dict:
     return p
 
 
+def _perf(r: pd.Series) -> dict:
+    """Reporting only: CAGR, annualised vol, max drawdown of the booked daily returns."""
+    eq = (1 + r).cumprod()
+    yrs = len(r) / 365
+    return {"cagr": float(eq.iloc[-1] ** (1 / yrs) - 1) if yrs > 0 and eq.iloc[-1] > 0 else -1.0,
+            "vol_ann": float(r.std(ddof=1) * math.sqrt(365)), "max_dd": float((1 - eq / eq.cummax()).max()),
+            "total_return": float(eq.iloc[-1] - 1)}
+
+
 def trial(name: str, p: dict, period: str, cost_mult: float = 1.0, mm: float = 0.025, null_seed: int | None = None,
-          schedule=None) -> tuple[pd.Series, dict]:
+          schedule=None, trace: list | None = None, keep_frame: bool = False) -> tuple[pd.Series, dict]:
     from .carry_e import CarryConfig, carry_e
     from .costs import CostModel
     from .carry_e import scaled_costs
@@ -75,18 +87,31 @@ def trial(name: str, p: dict, period: str, cost_mult: float = 1.0, mm: float = 0
         d = summary(res, p["ret"]["BTC"])
         d["stale_days"] = [str(x.date()) for x in res.index[res["data_outage"]]]
         d["liquidations"], d["min_dist_sigma"] = 0, float("inf")
+        d["turnover_ann"] = float(res["turnover"].sum() / (len(res) / 365))
+        d.update(_perf(res["ret"]))
+        if keep_frame:
+            d["frame"] = res
         return res["ret"], d
     cfg = CarryConfig(leverage=arg, mm=mm, buffer=(3.0, 6.0) if arg == 2.0 else None, cost_mult=cost_mult,
                       liq_formula="exact")                          # amendment 1
     res, eps = carry_e(p["close"], p["high"], p["spot_close"], p["funding"], p["members"], p["adv"], p["spot_adv"],
-                       p["sigma"], start, cfg, schedule=schedule)
+                       p["sigma"], start, cfg, schedule=schedule, trace=trace)
     res = res[(res.index >= start) & (res.index < end)]
     gross = float(res["funding"].sum() + res["basis"].sum())
     d = {"liquidations": int(res["liquidations"].sum()), "topups": int(res["topups"].sum()),
          "min_dist_sigma": float(np.nanmin(res["min_dist_sigma"])) if res["min_dist_sigma"].notna().any() else float("inf"),
          "capped_share": float(res["capped"].sum() / max(1, res["orders"].sum())), "costs_sum": float(res["costs"].sum()),
          "funding_sum": float(res["funding"].sum()), "gross_return_sum": gross, "positions_mean": float(res["positions"].mean()),
-         "stale_days": [str(x.date()) for x in res.index[res["stale"]]], "episodes": eps}
+         "stale_days": [str(x.date()) for x in res.index[res["stale"]]], "episodes": eps,
+         "gross_exposure_mean": float(res["gross_exposure"].mean()), "net_exposure_mean": float(res["net_exposure"].mean()),
+         "net_exposure_absmax": float(res["net_exposure"].abs().max()),
+         "turnover_ann": float(res["turnover"].sum() / (len(res) / 365))}
+    d.update(_perf(res["ret"]))
+    held = res["positions"] > 0
+    d["premium_mean_daily_funding_held"] = float(res.loc[held, "funding"].mean()) if held.any() else 0.0
+    d["premium_nw_t"] = S.newey_west_t(res.loc[held, "funding"]) if held.sum() > 20 else 0.0   # protocol: premium test
+    if keep_frame:
+        d["frame"] = res
     return res["ret"], d
 
 
@@ -166,15 +191,22 @@ def development(workers: int = 4) -> dict:  # pragma: no cover - long run, start
     period = "development"
     p = panels(period)
     sys_r = system_returns(period)
-    real = {e: trial(e, p, period) for e in PRIMARY}
-    cells = {c: trial(e, p, period, cost_mult=m, mm=mm)[0] for c, (e, m, mm) in CELLS.items()}
+    traces = {e: [] for e in PRIMARY if SPEC[e][0] == "cc"}
+    real = {e: trial(e, p, period, trace=traces.get(e), keep_frame=True) for e in PRIMARY}
+    cell_full = {c: trial(e, p, period, cost_mult=m, mm=mm) for c, (e, m, mm) in CELLS.items()}
+    cells = {c: v[0] for c, v in cell_full.items()}
     with ProcessPoolExecutor(workers) as ex:
         nulls = list(ex.map(_null_job, [(e, period, S.seed_for(n, k)) for e, n in PRIMARY.items() for k in range(N_NULL)]))
-    pv = {}
+    pv, null_out = {}, {}
     for e in PRIMARY:
         obs = S.sharpe_set(real[e][0].reindex(sys_r.index).fillna(0.0))["sharpe_min"]
         ns = [v for nm, _, v in nulls if nm == e]
         pv[e] = (1 + sum(v >= obs for v in ns)) / (1 + len(ns))
+        null_out[e] = {"observed_sharpe_min": obs, "n": len(ns), "p": pv[e],
+                       "seeds": [sd for nm, sd, _ in nulls if nm == e], "values": ns,
+                       "quantiles": {q: float(np.quantile(ns, q)) for q in (0.05, 0.25, 0.5, 0.75, 0.95, 0.99)}}
+    (LOG / "fase_e_nulls_dev.json").write_text(json.dumps(null_out, indent=1))
+    _write_raw(real, cells, cell_full, traces, sys_r, p)
     hol = S.holm(pv)
     n_total = registry.cumulative_trials() + len(CELLS)
     srs = [x.reindex(sys_r.index).fillna(0.0) for x in cells.values()]
@@ -183,14 +215,76 @@ def development(workers: int = 4) -> dict:  # pragma: no cover - long run, start
               for e in PRIMARY}
     FROZEN.write_text(json.dumps({"computed_on": "development", "factors": frozen}, indent=1))
     out = {"period": period, "p_values": hol, "trials": {}, "n_trials_total": n_total, "sharpe_var_cells": sv}
+    out["cells"] = {c: {**S.sharpe_set(cells[c].reindex(sys_r.index).fillna(0.0)),
+                        **{k: v for k, v in cell_full[c][1].items() if k not in ("episodes", "stale_days", "frame")}}
+                    for c in CELLS}
+    out["funding_regimes"] = _funding_regimes(real, p, sys_r.index)
     for e in PRIMARY:
+        real[e][1].pop("frame", None)
         cm = [S.sharpe_set(cells[c].reindex(sys_r.index).fillna(0.0))["sharpe_min"] for c in CELLS if c.startswith(e + "|")]
         out["trials"][e] = evaluate(e, real[e][0], real[e][1], period, sys_r, frozen[e], cm, hol[e]["p_holm"],
                                     deflated_sharpe(real[e][0].reindex(sys_r.index).fillna(0.0).to_numpy(), n_total, sv))
-    (LOG / "fase_e_resultaten_dev.json").write_text(json.dumps(out, indent=1, default=str))
-    registry.record("fase-e-dev-20261129", "funding_carry", len(CELLS), False, note="phase E development: E1-E5, 17 configurations")
-    registry.record("fase-e-dev-nulls-20261129", "funding_carry", len(PRIMARY) * N_NULL, True, note="999 nulls per primary trial")
+    out["passed"] = {e: out["trials"][e]["passed"] for e in PRIMARY}
+    out["warnings"] = _warnings(out)
+    import hashlib
+    raw = json.dumps(out, indent=1, default=str)
+    (LOG / "fase_e_resultaten_dev.json").write_text(raw)
+    h = hashlib.sha256(raw.encode()).hexdigest()
+    hn = hashlib.sha256((LOG / "fase_e_nulls_dev.json").read_bytes()).hexdigest()
+    registry.record("fase-e-dev-20261129", "funding_carry", len(CELLS), False,
+                    note=f"phase E development (protocol + amendment 1): E1-E5, 17 configurations; passed={out['passed']}; "
+                         f"sha256 fase_e_resultaten_dev.json={h}")
+    registry.record("fase-e-dev-nulls-20261129", "funding_carry", len(PRIMARY) * N_NULL, True,
+                    note=f"999 nulls per primary trial, seeds 100000*trial+run (run 0..998); sha256 fase_e_nulls_dev.json={hn}")
     return out
+
+
+def _write_raw(real, cells, cell_full, traces, sys_r, p):  # pragma: no cover - reporting of the dev run
+    """Raw results: daily returns of all configurations, daily frames of the primaries, full margin traces."""
+    raw = ROOT / "runs" / "fase_e_dev"
+    raw.mkdir(parents=True, exist_ok=True)
+    rets = pd.DataFrame({**{e: real[e][0] for e in real}, **{c: cells[c] for c in cells}}).reindex(sys_r.index)
+    rets["alle70"] = sys_r
+    rets.to_csv(raw / "returns_daily.csv")
+    for e, (_, d) in real.items():
+        d["frame"].drop(columns=[], errors="ignore").to_csv(raw / f"frame_{e}.csv.gz")
+        pd.DataFrame(d.get("episodes", [])).to_csv(raw / f"episodes_{e}.csv", index=False)
+    idx = p["close"].index
+    for e, tr in traces.items():
+        df = pd.DataFrame(tr)
+        if len(df):
+            df.insert(0, "date", idx[df["t"].to_numpy()])
+            df["dist_pct"] = df["p_liq"] / np.asarray([p["close"].iloc[t][a] for t, a in zip(df["t"], df["asset"])]) - 1
+        df.to_csv(raw / f"margin_trace_{e}.csv.gz", index=False)
+
+
+def _funding_regimes(real, p, index):  # pragma: no cover - descriptive only (protocol, fixed bounds)
+    """Cross-sectional mean 30-day funding of the members, annualised, known before the day:
+    low < 5%, mid 5-20%, high > 20% per year."""
+    f30 = p["funding"].rolling(30, min_periods=10).mean().where(p["members"].reindex_like(p["funding"]).fillna(False))
+    lvl = (f30.mean(axis=1) * 365).shift(1).reindex(index)
+    lab = pd.Series(np.where(lvl < 0.05, "low", np.where(lvl > 0.20, "high", "mid")), index=index).where(lvl.notna())
+    out = {"days": {g: int((lab == g).sum()) for g in ("low", "mid", "high")}}
+    for e, (r, _) in real.items():
+        r = r.reindex(index).fillna(0.0)
+        out[e] = {g: {"sharpe_day": S.sharpe_day(r[lab == g]), "total_return": float(np.prod(1 + r[lab == g]) - 1)}
+                  for g in ("low", "mid", "high") if (lab == g).sum() > 20}
+    return out
+
+
+def _warnings(out):  # pragma: no cover
+    w = []
+    for e, t in out["trials"].items():
+        if t["sharpe"]["lo_flagged"]:
+            w.append(f"{e}: Lo denominator <= 0, SR_Lo set to SR_day")
+        if t["stale_valuation_days"]:
+            w.append(f"{e}: {len(t['stale_valuation_days'])} days with stale valuation (data outage / gap)")
+        if t["diagnostics"].get("liquidations", 0):
+            w.append(f"{e}: {t['diagnostics']['liquidations']} liquidations in the primary configuration")
+    for c, v in out["cells"].items():
+        if v.get("liquidations", 0):
+            w.append(f"cell {c}: {v['liquidations']} liquidations")
+    return w
 
 
 def validation(trials: list[str]) -> dict:  # pragma: no cover - only after user review of development
