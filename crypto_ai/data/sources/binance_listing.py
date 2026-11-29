@@ -102,3 +102,29 @@ def spot_listing(timeframe: str = "1d", quote: str = "USDT", cache: Path = Path(
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"timeframe": timeframe, "fetched": str(pd.Timestamp.now(tz="UTC")), "symbols": out}))
     return out
+
+
+def futures_listing(timeframe: str = "1d", quote: str = "USDT",
+                    cache: Path = Path("data_cache/binance/listing_futures.json"), refresh: bool = False,
+                    workers: int = 8) -> dict[str, dict[str, list[str]]]:
+    """symbol -> {"klines": months, "funding": months} for every USD-M perpetual that ever existed."""
+    if cache.exists() and not refresh:
+        data = json.loads(cache.read_text())
+        if data.get("timeframe") == timeframe:
+            return data["symbols"]
+    prefixes, _ = list_all("data/futures/um/monthly/klines/")
+    syms = [p.rstrip("/").split("/")[-1] for p in prefixes]
+    syms = [s for s in syms if s.isascii() and is_tradeable_base(s, quote)]
+    from concurrent.futures import ThreadPoolExecutor
+
+    def months(sym):
+        _, k = list_all(f"data/futures/um/monthly/klines/{sym}/{timeframe}/", delimiter=None)
+        _, f = list_all(f"data/futures/um/monthly/fundingRate/{sym}/", delimiter=None)
+        return sym, {"klines": symbol_months(k), "funding": symbol_months(f)}
+
+    with ThreadPoolExecutor(workers) as ex:
+        out = dict(ex.map(months, syms))
+    out = {s: m for s, m in out.items() if m["klines"]}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"timeframe": timeframe, "fetched": str(pd.Timestamp.now(tz="UTC")), "symbols": out}))
+    return out

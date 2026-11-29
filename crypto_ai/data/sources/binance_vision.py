@@ -98,7 +98,9 @@ class BinanceVision:
         first = raw.split("\n", 1)[0]
         header = 0 if any(c.isalpha() for c in first.split(",")[0]) else None
         df = pd.read_csv(io.StringIO(raw), header=header)
-        if header is None:
+        if header is None or df.shape[1] == len(names):
+            # headerless files, or files whose own header uses other names (e.g. "count" for trades):
+            # the column ORDER is the documented Binance layout, so name them by position
             df.columns = names[: df.shape[1]]
         return df
 

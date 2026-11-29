@@ -1,0 +1,170 @@
+{
+ "stress": {
+  "development": {
+   "n_days": 1096,
+   "threshold": -0.004383373910570754
+  },
+  "validation": {
+   "n_days": 547,
+   "threshold": -0.005753120883798557
+  }
+ },
+ "binance": {
+  "listed_ever": 913,
+  "listed_before_holdout": 302,
+  "loaded": 302,
+  "symbols_with_gaps": 52,
+  "max_gap_days": 29,
+  "gap_examples": {
+   "TLM": 29,
+   "BNX": 26,
+   "ICP": 26,
+   "FIL": 5,
+   "FLM": 5,
+   "FLOW": 5,
+   "FTM": 5,
+   "GRT": 5
+  },
+  "daily_moves_gt_50pct": 186,
+  "nonpositive_price_rows": 0,
+  "funding_nonzero_share_median": 1.0,
+  "delisted_before_2026_10": 29,
+  "development": {
+   "median_members": 40.0,
+   "min_members": 0,
+   "first_day_with_20_members": "2020-07-01",
+   "ever_member": 114,
+   "members_delisted_in_period": 5,
+   "examples_delisted": [
+    "BZRX",
+    "DODO",
+    "LEND",
+    "LUNA",
+    "YFII"
+   ],
+   "member_adv_median_usd": 149018309.602,
+   "member_adv_p10_usd": 23523971.267563
+  },
+  "validation": {
+   "median_members": 40.0,
+   "min_members": 40,
+   "first_day_with_20_members": "2023-01-01",
+   "ever_member": 123,
+   "members_delisted_in_period": 2,
+   "examples_delisted": [
+    "COCOS",
+    "TOMO"
+   ],
+   "member_adv_median_usd": 179431743.4637,
+   "member_adv_p10_usd": 70122800.10895
+  },
+  "members_with_spot_pair_dev": 111,
+  "dev_members_total": 114
+ },
+ "velocity": {
+  "markets": [
+   {
+    "symbol": "SOL-PERP",
+    "first_day": "2026-07-06",
+    "days": 147,
+    "taker_fee_bps": 2.0,
+    "maker_fee_bps": -0.25,
+    "max_leverage": 20,
+    "velocity_daily_volume_median_usd": 6306.150446,
+    "velocity_daily_volume_p90_usd": 87637.40236720005,
+    "velocity_oi_long_base": 1861.51,
+    "velocity_funding_annual_mean": 0.10499542241565286,
+    "max_order_at_2pct_of_velocity_adv_usd": 126.12300891999999,
+    "binance_daily_volume_median_usd": 1429386723.4089,
+    "volume_ratio_velocity_to_binance": 4.411787476912236e-06,
+    "price_abs_diff_median_pct": 0.045313719603723435,
+    "daily_return_corr": 0.9996177579224231,
+    "binance_funding_annual_mean": 0.035292625495750705,
+    "velocity_funding_annual_mean_same_window": 0.10880874506238152
+   },
+   {
+    "symbol": "BTC-PERP",
+    "first_day": "2026-07-07",
+    "days": 146,
+    "taker_fee_bps": 2.0,
+    "maker_fee_bps": -0.25,
+    "max_leverage": 20,
+    "velocity_daily_volume_median_usd": 1083.632411,
+    "velocity_daily_volume_p90_usd": 36556.6052095,
+    "velocity_oi_long_base": 0.9288,
+    "velocity_funding_annual_mean": 0.24148268832274486,
+    "max_order_at_2pct_of_velocity_adv_usd": 21.672648220000003,
+    "binance_daily_volume_median_usd": 9497445161.766201,
+    "volume_ratio_velocity_to_binance": 1.1409725379224842e-07,
+    "price_abs_diff_median_pct": 0.038552688482740294,
+    "daily_return_corr": 0.9996622172359171,
+    "binance_funding_annual_mean": 0.05959180842857143,
+    "velocity_funding_annual_mean_same_window": 0.26698778085845565
+   },
+   {
+    "symbol": "ETH-PERP",
+    "first_day": "2026-07-07",
+    "days": 146,
+    "taker_fee_bps": 2.0,
+    "maker_fee_bps": -0.25,
+    "max_leverage": 20,
+    "velocity_daily_volume_median_usd": 306.3143185,
+    "velocity_daily_volume_p90_usd": 17918.895048,
+    "velocity_oi_long_base": 13.404,
+    "velocity_funding_annual_mean": 0.27221202212816004,
+    "max_order_at_2pct_of_velocity_adv_usd": 6.126286370000001,
+    "binance_daily_volume_median_usd": 7550593497.903786,
+    "volume_ratio_velocity_to_binance": 4.056824388507205e-08,
+    "price_abs_diff_median_pct": 0.04357655791051851,
+    "daily_return_corr": 0.9997450627930283,
+    "binance_funding_annual_mean": 0.04382665542857143,
+    "velocity_funding_annual_mean_same_window": 0.3078948699235001
+   },
+   {
+    "symbol": "HYPE-PERP",
+    "first_day": "2026-07-07",
+    "days": 146,
+    "taker_fee_bps": 2.0,
+    "maker_fee_bps": -0.25,
+    "max_leverage": 10,
+    "velocity_daily_volume_median_usd": 226.8792515,
+    "velocity_daily_volume_p90_usd": 5746.5312595,
+    "velocity_oi_long_base": 93.1,
+    "velocity_funding_annual_mean": 0.018061618039896917,
+    "max_order_at_2pct_of_velocity_adv_usd": 4.537585030000001,
+    "binance_daily_volume_median_usd": 500361272.25348496,
+    "volume_ratio_velocity_to_binance": 4.534308790090815e-07,
+    "price_abs_diff_median_pct": 0.050086539645693984,
+    "daily_return_corr": 0.9997503200146707,
+    "binance_funding_annual_mean": 0.06558550140704186,
+    "velocity_funding_annual_mean_same_window": -0.028763711014015956
+   },
+   {
+    "symbol": "ZEC-PERP",
+    "first_day": "2026-09-22",
+    "days": 69,
+    "taker_fee_bps": 2.0,
+    "maker_fee_bps": -0.25,
+    "max_leverage": 10,
+    "velocity_daily_volume_median_usd": 731.798143,
+    "velocity_daily_volume_p90_usd": 4907.9070048,
+    "velocity_oi_long_base": 12.792,
+    "velocity_funding_annual_mean": 0.573520453211585,
+    "max_order_at_2pct_of_velocity_adv_usd": 14.63596286,
+    "binance_daily_volume_median_usd": 1760329716.3053,
+    "volume_ratio_velocity_to_binance": 4.15716519593811e-07,
+    "price_abs_diff_median_pct": 0.045836800755294504,
+    "daily_return_corr": 0.9998955895470215,
+    "binance_funding_annual_mean": 0.07418542184873948,
+    "velocity_funding_annual_mean_same_window": 0.6748103397628497
+   }
+  ],
+  "note": "Velocity history starts July 2026: no overlap with development or validation",
+  "overlap_with_binance_val_members": [
+   "BTC",
+   "ETH",
+   "SOL"
+  ],
+  "binance_val_members_not_on_velocity": 120
+ }
+}
