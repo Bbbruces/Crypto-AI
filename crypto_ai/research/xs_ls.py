@@ -19,6 +19,14 @@ import pandas as pd
 from .costs import CostModel
 
 
+def catchup_returns(close: pd.DataFrame, max_gap: int = 5) -> pd.DataFrame:
+    """Daily returns; on the first day back after a data gap of at most `max_gap` days the return is
+    booked over the whole gap (against the last known close). Missing days themselves stay NaN, so
+    no signal is ever computed from a stale price."""
+    last = close.ffill(limit=max_gap).shift(1)
+    return (close / last - 1).where(close.notna())
+
+
 # ---- weight builders (all causal: weights at t use data up to t) ----------------------------------
 def quintile_ls(score: pd.DataFrame, members: pd.DataFrame, frac: float = 0.2, min_leg: int = 3) -> pd.DataFrame:
     """Long the top `frac` of members by score, short the bottom `frac`; each leg 0.5 gross, equal weight."""
@@ -40,7 +48,7 @@ def quintile_ls(score: pd.DataFrame, members: pd.DataFrame, frac: float = 0.2, m
 def segment_ls(labels: pd.DataFrame, close: pd.DataFrame, members: pd.DataFrame, lookback: int = 28) -> pd.DataFrame:
     """Equal-weight index per segment; long all members of the segment with the highest `lookback`
     return, short those of the lowest (0.5 gross each leg)."""
-    ret = close.pct_change(fill_method=None)
+    ret = catchup_returns(close)
     W = pd.DataFrame(0.0, index=close.index, columns=close.columns)
     L = labels.reindex_like(close)
     M = members.reindex_like(close).fillna(False)
@@ -90,6 +98,8 @@ class LSConfig:
     rebalance_every: int = 7
     delist_haircut: float = 0.10
     delist_after_days: int = 3          # a held asset is treated as delisted after this many missing days
+    outage_share: float = 0.10          # >= this share of recently priced assets missing on one day ...
+    outage_min_assets: int = 5          # ... and at least this many = a data outage, not delistings
     costs: CostModel = field(default_factory=CostModel)
 
 
@@ -111,18 +121,26 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
     t0 = int(idx.searchsorted(pd.Timestamp(start))) if start is not None else 0
     w = np.zeros(len(cols))
     last_px = np.full(len(cols), np.nan)          # last known close (marks held assets through data gaps)
+    last_seen = np.full(len(cols), -10**9)       # index of the last day with a price
     streak = np.zeros(len(cols), dtype=int)
     equity = cfg.capital
     hist: list[float] = []
     rows = []
     for t in range(len(idx)):
         rec = {"ret": 0.0, "gross_ret": 0.0, "costs": 0.0, "funding": 0.0, "delist_loss": 0.0,
+               "data_outage": False, "missing_held": 0,
                "orders": 0, "capped": 0, "order_pct_adv_max": 0.0, "order_pct_adv_mean": np.nan}
         have = np.isfinite(px[t])
         if t > 0:
             # return since the last known close (catches up after a data gap); 0 while missing
             r = np.where(have & np.isfinite(last_px), px[t] / last_px - 1, 0.0)
-            streak = np.where(have, 0, streak + (w != 0))
+            alive = (t - last_seen) <= 5             # priced within the last 5 days (excludes long-dead assets)
+            n_missing = int((alive & ~have).sum())
+            outage = alive.sum() > 0 and n_missing >= cfg.outage_min_assets and n_missing / alive.sum() >= cfg.outage_share
+            rec["data_outage"] = bool(outage)
+            rec["missing_held"] = int(((w != 0) & ~have).sum())
+            if not outage:                       # a market-wide gap is not an individual delisting
+                streak = np.where(have, 0, streak + (w != 0))
             gone = (w != 0) & (streak >= cfg.delist_after_days)
             if gone.any():                       # delisted: forced exit at the last close minus the haircut
                 loss = float(np.abs(w[gone]).sum()) * cfg.delist_haircut
@@ -137,6 +155,7 @@ def simulate_ls(target: pd.DataFrame, close: pd.DataFrame, adv: pd.DataFrame, si
             equity *= 1 + total
             rec["ret"] = total
         last_px = np.where(have, px[t], last_px)
+        last_seen = np.where(have, t, last_seen)
         if t >= t0 and (t - t0) % cfg.rebalance_every == 0:
             base = tgt[t]
             scale = 1.0

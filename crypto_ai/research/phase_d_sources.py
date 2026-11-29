@@ -23,7 +23,10 @@ def load_perps_daily(listing: dict[str, dict], end=None, cache_dir="data_cache/b
     from ..data.sources.binance_vision import BinanceVision
     from .datasets import splits
     holdout = splits()["final_holdout"].start
-    end = min(pd.Timestamp(end, tz="UTC"), holdout) if end is not None else holdout
+    if end is not None:
+        end = pd.Timestamp(end)
+        end = end.tz_localize("UTC") if end.tzinfo is None else end
+    end = min(end, holdout) if end is not None else holdout
     bv = BinanceVision("futures", cache_dir=cache_dir, pause=0.0)
     out = {}
     for sym, m in listing.items():
@@ -53,7 +56,8 @@ def perps_panels(universe: dict[str, pd.DataFrame], cfg: PITConfig = PERPS_PIT) 
     close = pd.DataFrame({s: d["close"] for s, d in universe.items()}).sort_index()
     get = lambda c: pd.DataFrame({s: d[c] for s, d in universe.items()}).reindex(close.index)
     qv, fund = get("quote_volume"), get("funding")
-    ret = close.pct_change(fill_method=None)
+    from .xs_ls import catchup_returns
+    ret = catchup_returns(close)
     return {"close": close, "high": get("high"), "quote_volume": qv, "funding": fund, "ret": ret,
             "members": membership(close, qv, cfg),
             "adv": qv.rolling(30, min_periods=10).median().shift(1),          # known before the day
@@ -102,9 +106,12 @@ def select_pairs(logp: pd.DataFrame, candidates: list[list[str]], method: str, n
                     found.append({"a": a, "b": b, "score": float(np.sum(spread ** 2)), "beta": 1.0, "alpha": 0.0,
                                   "mu": float(spread.mean()), "sd": float(spread.std()), "x0": x[0], "y0": y[0]})
                 elif method == "coint":
-                    beta, alpha = np.polyfit(y, x, 1)
-                    resid = x - (alpha + beta * y)
-                    stat, hl = adf_stat(resid), half_life(resid)
+                    try:
+                        beta, alpha = np.polyfit(y, x, 1)
+                        resid = x - (alpha + beta * y)
+                        stat, hl = adf_stat(resid), half_life(resid)
+                    except (np.linalg.LinAlgError, ValueError):     # degenerate series: pair not eligible
+                        continue
                     if stat < -3.0 and 2 <= hl <= 30:
                         found.append({"a": a, "b": b, "score": float(stat), "beta": float(beta), "alpha": float(alpha),
                                       "mu": float(resid.mean()), "sd": float(resid.std()), "x0": 0.0, "y0": 0.0})
@@ -174,18 +181,27 @@ def carry_v2(perp_close: pd.DataFrame, spot_close: pd.DataFrame, funding: pd.Dat
     n = slice / (1 + 1/leverage)). A short-perp liquidation is checked on the daily high."""
     idx = perp_close.index
     f7 = funding.rolling(7, min_periods=7).sum()
+    priced = perp_close.notna()
+    alive_prev = priced.rolling(5, min_periods=1).max().shift(1).fillna(0).astype(bool)   # priced in the last 5 days
     rt_cost = 2 * (costs.fee_bps + costs.spot_fee_bps + 2 * costs.half_spread_bps) / 1e4
     hold: dict[str, dict] = {}
     rows = []
     t0 = int(idx.searchsorted(pd.Timestamp(start)))
     for t in range(1, len(idx)):
+        alive = alive_prev.iloc[t]
+        n_missing = int((alive & ~priced.iloc[t]).sum())
+        outage = alive.sum() > 0 and n_missing >= 5 and n_missing / alive.sum() >= 0.10   # same rule as simulate_ls
         day = {"ret": 0.0, "basis": 0.0, "funding": 0.0, "costs": 0.0, "liquidations": 0, "positions": len(hold),
                "order_pct_adv_max": 0.0, "capped": 0}
         for a, h in list(hold.items()):                               # P&L of open positions over day t
             ps, pp = spot_close.iloc[t].get(a), perp_close.iloc[t].get(a)
             if not (np.isfinite(ps) and np.isfinite(pp)):
-                h["missing"] = h.get("missing", 0) + 1                # data gap: mark at the last prices
-                if h["missing"] >= 3:
+                fund = h["w"] * h["n_frac"] * float(np.nan_to_num(funding.iloc[t].get(a, 0.0)))
+                day["funding"] += fund                                # funding is paid even without candles
+                day["ret"] += fund
+                if not outage:                                        # market-wide outage: not a delisting
+                    h["missing"] = h.get("missing", 0) + 1            # data gap: mark at the last prices
+                if h.get("missing", 0) >= 3:
                     day["ret"] -= h["w"] * 0.10                        # treated as delisted: forced exit
                     del hold[a]
                 continue

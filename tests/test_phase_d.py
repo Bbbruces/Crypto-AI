@@ -164,3 +164,58 @@ def test_carry_v2_entry_rule_funding_and_liquidation():
     high.iloc[25] = 150.0                                              # +50% wick: liquidation at +45%
     res2 = carry_v2(perp, spot, fund, mem, high, adv, sig, CostModel(), idx[0], max_positions=1)
     assert res2["liquidations"].sum() >= 1
+
+
+def test_market_wide_gap_is_a_data_outage_not_a_delisting():
+    close, adv, sig, mem = _market(8)
+    W = pd.DataFrame(0.0, index=IDX, columns=NAMES)
+    W["T5"], W["T6"] = 0.5, -0.5
+    gap = close.copy()
+    gap.loc[IDX[150]:IDX[153], :] = np.nan                    # 4 days, every asset: exchange data outage
+    cfg = LSConfig(target_vol=None, rebalance_every=1000, costs=CostModel(0, 0, 0, 0))
+    a, b = simulate_ls(W, close, adv, sig, cfg=cfg), simulate_ls(W, gap, adv, sig, cfg=cfg)
+    assert b["delist_loss"].sum() == 0 and b.loc[IDX[150], "data_outage"]
+    assert b.loc[IDX[150]:IDX[153], "missing_held"].min() == 2
+    assert (1 + b["ret"]).prod() == pytest.approx((1 + a["ret"]).prod(), rel=1e-9)   # move booked on return
+    solo = close.copy()
+    solo.loc[IDX[150]:IDX[153], "T5"] = np.nan                  # the same 4 days for ONE asset: delisting
+    assert simulate_ls(W, solo, adv, sig, cfg=cfg)["delist_loss"].sum() < 0
+
+
+def test_no_signal_or_trade_on_a_stale_price():
+    close, adv, sig, mem = _market(9)
+    gap = close.copy()
+    gap.loc[IDX[100], "T4"] = np.nan
+    score = gap.pct_change(7, fill_method=None)
+    assert np.isnan(score.loc[IDX[100], "T4"]) and np.isnan(score.loc[IDX[107], "T4"])   # gap day and lag day
+    W = quintile_ls(score, mem)
+    assert W.loc[IDX[100], "T4"] == 0 and W.loc[IDX[107], "T4"] == 0                     # not ranked
+    held = pd.DataFrame(0.0, index=IDX, columns=NAMES)
+    held["T4"] = 0.5
+    held.loc[IDX[100]:, "T4"] = 0.0                                                    # wants to exit ON the gap day
+    res = simulate_ls(held, gap, adv, sig, cfg=LSConfig(target_vol=None, rebalance_every=1, costs=CostModel(0, 0, 0, 0)))
+    assert res.loc[IDX[100], "n_long"] == 1                    # no trade at a stale price
+    assert res.loc[IDX[101], "n_long"] == 0                    # exits when a real price is back
+
+
+def test_catchup_returns_book_the_gap_on_return_but_never_on_the_gap_day():
+    from crypto_ai.research.xs_ls import catchup_returns
+    c = pd.DataFrame({"A": [100.0, np.nan, np.nan, 121.0, 133.1]}, index=IDX[:5])
+    r = catchup_returns(c)["A"]
+    assert np.isnan(r.iloc[1]) and np.isnan(r.iloc[2])
+    assert r.iloc[3] == pytest.approx(0.21) and r.iloc[4] == pytest.approx(0.10)
+    long_gap = pd.DataFrame({"A": [100.0] + [np.nan] * 8 + [150.0]}, index=IDX[:10])
+    assert np.isnan(catchup_returns(long_gap, max_gap=5)["A"].iloc[-1])     # no catch-up over long gaps
+
+
+def test_partial_simultaneous_gap_like_feb_2022_is_an_outage():
+    close, adv, sig, mem = _market(10)
+    W = pd.DataFrame(0.0, index=IDX, columns=NAMES)
+    W["T5"], W["T6"] = 0.5, -0.5
+    gap = close.copy()
+    gap.loc[IDX[150]:IDX[152], NAMES[2:7]] = np.nan          # 3 days, 5 of 12 assets (~40%), like 26-28 Feb 2022
+    cfg = LSConfig(target_vol=None, rebalance_every=1000, costs=CostModel(0, 0, 0, 0))
+    b = simulate_ls(W, gap, adv, sig, cfg=cfg)
+    assert b["delist_loss"].sum() == 0 and b.loc[IDX[150]:IDX[152], "data_outage"].all()
+    a = simulate_ls(W, close, adv, sig, cfg=cfg)
+    assert (1 + b["ret"]).prod() == pytest.approx((1 + a["ret"]).prod(), rel=1e-9)

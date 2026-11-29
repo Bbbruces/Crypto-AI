@@ -38,7 +38,10 @@ def load_pit_daily(listing: dict[str, list[str]], start="2017-08-01", end=None, 
     """symbol -> daily OHLCV + quote_volume for every pair in the listing, cut at the holdout."""
     from ..data.sources.binance_vision import BinanceVision
     holdout = splits()["final_holdout"].start
-    end = min(pd.Timestamp(end, tz="UTC"), holdout) if end is not None else holdout
+    if end is not None:
+        end = pd.Timestamp(end)
+        end = end.tz_localize("UTC") if end.tzinfo is None else end
+    end = min(end, holdout) if end is not None else holdout
     bv = BinanceVision("spot", cache_dir=cache_dir, pause=0.0)
     out = {}
     for sym, months in listing.items():

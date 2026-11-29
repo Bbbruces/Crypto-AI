@@ -190,11 +190,17 @@ def adf_stat(x: np.ndarray) -> float:
     dx = np.diff(x)
     y = dx[1:]
     X = np.column_stack([np.ones(len(y)), x[1:-1], dx[:-1]])
-    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    try:
+        beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    except np.linalg.LinAlgError:
+        return float("nan")
     resid = y - X @ beta
     s2 = resid @ resid / (len(y) - X.shape[1])
-    cov = s2 * np.linalg.inv(X.T @ X)
-    return float(beta[1] / math.sqrt(cov[1, 1]))
+    try:
+        cov = s2 * np.linalg.inv(X.T @ X)
+    except np.linalg.LinAlgError:          # degenerate (e.g. constant) series: no test possible
+        return float("nan")
+    return float(beta[1] / math.sqrt(cov[1, 1])) if cov[1, 1] > 0 else float("nan")
 
 
 def half_life(x: np.ndarray) -> float:

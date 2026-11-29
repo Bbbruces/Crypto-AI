@@ -107,3 +107,19 @@ voor inbouw en registratie, met akkoord van de gebruiker.
 ## Stoppunt
 Na de data, de modules en de tests (neutraliteit en kostenmodel) komt eerst een
 datakwaliteitsrapport ter beoordeling, vóór D1–D4 worden gedraaid.
+
+## Aanvulling 29-11-2026 (besluit van de gebruiker vóór de resultaten; het raster is ongewijzigd)
+- **Startdatum van de evaluatie: 2020-07-01** (vanaf dan ≥ 20 leden). Daarvóór is de sleeve inactief.
+  De development-evaluatie loopt van 2020-07-01 tot en met 2022-12-31. De stressdagen worden
+  beperkt tot dat venster, voor alle kandidaten gelijk.
+- D3a en D3b gaan door als **Binance-proxy**. Binance-funding is geen proxy voor de funding op
+  Velocity; een positieve D3-uitkomst leidt alleen tot verder onderzoek naar een venue.
+- Een toegelaten bron is een **onderzoekskandidaat**, niet uitvoerbaar zolang er geen venue is.
+- **Datagaten:** ontbrekende candles zijn gaten. Op verouderde prijzen worden geen signalen of
+  transacties gebaseerd. Het rendement wordt bij terugkeer over de hele periode geboekt. Een
+  **gelijktijdig** gat (≥ 50% van de assets met een koers op de vorige dag ontbreekt) is een
+  data-uitval en telt niet mee voor de delistingregel (3 ontbrekende dagen).
+- **Bijgesteld na de datagatcontrole (nog steeds vóór de resultaten):** de drempel van 50% herkende
+  het gat van 26–28 februari 2022 niet (34,5% van de actieve perps, 3 dagen). De drempel voor
+  data-uitval is daarom: **≥ 10% van de assets met een koers in de laatste 5 dagen én ≥ 5 assets
+  op dezelfde dag**. Echte delistings op Binance raken een paar tokens tegelijk.

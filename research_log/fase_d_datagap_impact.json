@@ -1,0 +1,46 @@
+{
+ "outage_days_dev": {},
+ "partial_gap_days_10_50pct_dev": {
+  "2022-02-26": 0.345,
+  "2022-02-27": 0.345,
+  "2022-02-28": 0.345,
+  "2022-04-01": 0.345,
+  "2022-04-02": 0.343
+ },
+ "outage_days_val": {},
+ "gap_2022_02_26": {
+  "members_day_before": 40,
+  "members_missing_on_gap": 14,
+  "detected_as_outage": false,
+  "missing_share": 0.34532374100719426
+ },
+ "affected": {
+  "momentum_7d_rebalances_using_gap_price": [],
+  "momentum_14d_rebalances_using_gap_price": [],
+  "momentum_28d_rebalances_using_gap_price": [],
+  "segment_28d_rebalances_with_gap_in_window": [
+   "2022-03-02",
+   "2022-03-09",
+   "2022-03-16",
+   "2022-03-23"
+  ]
+ },
+ "segment_ranking_changes_due_to_gap_handling": {
+  "size": [],
+  "majors": [],
+  "age": [],
+  "beta": []
+ },
+ "momentum_7d_positions_open_on_gap_day": {
+  "open": 16,
+  "missing_on_gap": 6
+ },
+ "momentum_14d_positions_open_on_gap_day": {
+  "open": 16,
+  "missing_on_gap": 4
+ },
+ "momentum_28d_positions_open_on_gap_day": {
+  "open": 16,
+  "missing_on_gap": 8
+ }
+}
