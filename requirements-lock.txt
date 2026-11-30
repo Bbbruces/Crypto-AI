@@ -1,0 +1,7 @@
+# Exact versions with which the full suite (555 tests) passed on 2026-11-30 (Python 3.13.18, Linux cloud).
+# Install locally:  python -m pip install -r requirements-lock.txt  &&  python -m pip install -e . --no-deps
+numpy==2.5.3
+pandas==3.0.5
+pytest==9.1.1
+# optional extras (imported lazily; not needed for the test suite of the research/forward protocol)
+# requests==2.34.2  ccxt==4.5.94  solders==0.29.0  anthropic==2.14.0

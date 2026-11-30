@@ -1,0 +1,3 @@
+# Byte-exact checkout on every OS: SHA-256 pins (forward protocol) and the league code/spec hashes
+# depend on LF line endings. Never convert line endings.
+* -text
