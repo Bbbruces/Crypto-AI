@@ -1,0 +1,141 @@
+{
+ "acf_lags": 5,
+ "alpha1": 0.002867,
+ "alpha2_incremental": 0.032133,
+ "alpha_nominal": 0.035,
+ "alpha_target_type1": 0.05,
+ "alpha_v1_superseded": 0.05,
+ "amends": "forward_protocol_ensemble_div10.md (v1)",
+ "annualisation_days": 365,
+ "benchmark": "BIN alle 70 gelijk (spot)",
+ "c1": 2.7626,
+ "c2": 1.824,
+ "c2_if_look1_not_held": 1.8119,
+ "c2_rule": "recomputed at the final look with rho = sqrt(T1_obs/T2_obs)",
+ "candidate": "BIN ensemble gediversifieerd (10)",
+ "code_hash": "c5aa5a7ec3d21fc3343c5ab687f863dd3ab8d9879c49f7f60f7e8f4515d99ac3",
+ "economic_relevance": {
+  "cagr_positive": true,
+  "max_drawdown": 0.25,
+  "min_net_sharpe": 0.5
+ },
+ "first_day": "2026-11-29",
+ "futility_conditional_power": 0.1,
+ "harm_drawdown": 0.25,
+ "harm_reference": "all-time-high account equity since run start (initial cash), every 4h bar close",
+ "harm_z": -2.326,
+ "information": "observed UTC days with >= 1 bar / 730",
+ "information_fraction_look1_planned": 0.5,
+ "interim_calendar_days": 182,
+ "looks_calendar_days": [
+  365,
+  730
+ ],
+ "max_information_days": 730,
+ "max_missing_bar_share": 0.05,
+ "min_calendar_days": 365,
+ "min_trades": 30,
+ "missing_bar_denominator": "3 spot symbols x 6 bars x calendar days in [first_day, look end)",
+ "risk_free_rate": 0.0,
+ "secondary": {
+  "block": 21,
+  "comparison": "candidate vs benchmark, same days, paired moving-block bootstrap, descriptive only",
+  "reps": 2000,
+  "seed": 20261130
+ },
+ "sim_diagnostics": {
+  "SR1.0": {
+   "false_futility": [
+    0.077,
+    0.116
+   ],
+   "false_harm": [
+    0.001,
+    0.005
+   ],
+   "power_by_24m_with_interim_rules": [
+    0.245,
+    0.359
+   ]
+  },
+  "SR1.5": {
+   "false_futility": [
+    0.038,
+    0.077
+   ],
+   "false_harm": [
+    0.0,
+    0.002
+   ],
+   "power_by_24m_with_interim_rules": [
+    0.444,
+    0.645
+   ]
+  },
+  "SR2.0": {
+   "false_futility": [
+    0.018,
+    0.05
+   ],
+   "false_harm": [
+    0.0,
+    0.001
+   ],
+   "power_by_24m_with_interim_rules": [
+    0.634,
+    0.848
+   ]
+  },
+  "interim_false_harm_H0": [
+   0.0111,
+   0.019
+  ],
+  "interim_futility_stop_H0": [
+   0.234,
+   0.244
+  ],
+  "source": "research_log/forward_audit/audit2_results.json + audit2_gap_precision.json",
+  "type1_ar03_with_5pct_missing_days": {
+   "ci95_upper": 0.0464,
+   "size": 0.0454
+  },
+  "type1_gs_by_scenario": {
+   "ar1_01": {
+    "ci95_upper": 0.0423,
+    "size": 0.0403
+   },
+   "ar1_03": {
+    "ci95_upper": 0.048,
+    "size": 0.0459
+   },
+   "combo": {
+    "ci95_upper": 0.0404,
+    "size": 0.0384
+   },
+   "garch": {
+    "ci95_upper": 0.0389,
+    "size": 0.037
+   },
+   "iid": {
+    "ci95_upper": 0.04,
+    "size": 0.0381
+   },
+   "t3": {
+    "ci95_upper": 0.0382,
+    "size": 0.0363
+   }
+  }
+ },
+ "spec_hash": "8e02e51a00ac6205bb6c61e64c4c513712fb651b7607aa2193b74f4ce34bc420",
+ "spending": "Lan-DeMets O'Brien-Fleming type",
+ "sr_alternative": 1.0,
+ "start": "2026-11-28 20:00:00+00:00",
+ "statistic": "one-sided HAC z of the mean daily net return (Bartlett, lags floor(4(T/100)^(2/9)))",
+ "symbols": [
+  "BTCUSDT",
+  "ETHUSDT",
+  "SOLUSDT"
+ ],
+ "trades_definition": "venue.trades at the last bar before the look end minus venue.trades at the last bar <= START",
+ "version": 2
+}

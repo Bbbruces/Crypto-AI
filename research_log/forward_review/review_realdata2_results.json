@@ -1,0 +1,97 @@
+{
+ "pseudo_start": "2018-06-30 20:00:00+00:00",
+ "T_obs": 1645,
+ "trades_total_forward_eval": 231,
+ "trades_total_independent": 231,
+ "per_year": {
+  "2018": {
+   "days": 184,
+   "zero_return_share": 0.875,
+   "trades": 17,
+   "acf1": -0.1572561714902002,
+   "excess_kurtosis_nonzero_days": 2.5222072601103296
+  },
+  "2019": {
+   "days": 365,
+   "zero_return_share": 0.6164383561643836,
+   "trades": 53,
+   "acf1": -0.027662801341820815,
+   "excess_kurtosis_nonzero_days": 31.757618670335056
+  },
+  "2020": {
+   "days": 366,
+   "zero_return_share": 0.39344262295081966,
+   "trades": 95,
+   "acf1": 0.06300557730428413,
+   "excess_kurtosis_nonzero_days": 3.66253918231563
+  },
+  "2021": {
+   "days": 365,
+   "zero_return_share": 0.5698630136986301,
+   "trades": 51,
+   "acf1": 0.1484513178263405,
+   "excess_kurtosis_nonzero_days": 3.5862219605882677
+  },
+  "2022": {
+   "days": 365,
+   "zero_return_share": 0.9534246575342465,
+   "trades": 15,
+   "acf1": -0.1641059109072914,
+   "excess_kurtosis_nonzero_days": 0.12044087886622545
+  }
+ },
+ "acf_lags_1_5_all": [
+  0.059582145219727316,
+  0.08434546707840389,
+  0.0632661398404986,
+  0.06616871271760574,
+  0.094236780565278
+ ],
+ "zero_return_share_all": 0.6601823708206687,
+ "lr_var_ratio_all": 1.4358380359019993,
+ "rolling_365d": {
+  "n_windows": 43,
+  "share_trades_lt_30": 0.16279069767441862,
+  "share_abs_acf1_gt_030": 0.023255813953488372,
+  "share_acf1_gt_030": 0.0,
+  "zero_share_range": [
+   0.3095890410958904,
+   0.9616438356164384
+  ],
+  "trades_range": [
+   13,
+   105
+  ]
+ },
+ "max_dd_registered_path_rounded": 0.116,
+ "provoked_halts_review_only": {
+  "0.0347": {
+   "engine_first_halt": "2019-02-24 12:00:00+00:00",
+   "reconstructed_first": "2019-02-24 12:00:00+00:00",
+   "consistent": true,
+   "post_trade_dd_at_engine_halt_bar": 0.05069403069031164,
+   "max_post_trade_dd_after_halt": 0.05069403069031164
+  },
+  "0.0578": {
+   "engine_first_halt": "2019-03-21 12:00:00+00:00",
+   "reconstructed_first": "2019-03-21 12:00:00+00:00",
+   "consistent": true,
+   "post_trade_dd_at_engine_halt_bar": 0.06459531013680664,
+   "max_post_trade_dd_after_halt": 0.06459531013680664
+  },
+  "0.081": {
+   "engine_first_halt": "2019-06-27 16:00:00+00:00",
+   "reconstructed_first": "2019-06-27 16:00:00+00:00",
+   "consistent": true,
+   "post_trade_dd_at_engine_halt_bar": 0.08240745914041891,
+   "max_post_trade_dd_after_halt": 0.08240745914041891
+  },
+  "0.1041": {
+   "engine_first_halt": "2021-09-08 04:00:00+00:00",
+   "reconstructed_first": "2021-09-08 04:00:00+00:00",
+   "consistent": true,
+   "post_trade_dd_at_engine_halt_bar": 0.10420558085513809,
+   "max_post_trade_dd_after_halt": 0.10420558085513809
+  }
+ }
+}

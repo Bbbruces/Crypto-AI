@@ -1,0 +1,94 @@
+{
+ "pseudo_start": "2022-06-30 20:00:00+00:00",
+ "data_end_exclusive": "2023-01-01 00:00:00+00:00",
+ "bars": {
+  "BTC": [
+   "2017-08-17 04:00:00+00:00",
+   "2022-12-31 20:00:00+00:00",
+   11760
+  ],
+  "ETH": [
+   "2017-08-17 04:00:00+00:00",
+   "2022-12-31 20:00:00+00:00",
+   11760
+  ],
+  "SOL": [
+   "2020-08-11 04:00:00+00:00",
+   "2022-12-31 20:00:00+00:00",
+   5237
+  ]
+ },
+ "parity_max_abs_equity_diff": 0.0,
+ "trades": {
+  "forward_eval": 9,
+  "independent_fill_log_after_start": 9,
+  "fills_before_start": 0,
+  "engine_run_traded_notional": 14855.55144273564
+ },
+ "missing_bars": {
+  "forward_eval": {
+   "expected": 3312,
+   "present": 3312,
+   "missing": 0,
+   "share": 0.0
+  },
+  "independent": {
+   "missing": 0,
+   "expected": 3312
+  },
+  "per_symbol": {
+   "BTC": {
+    "expected": 1104,
+    "present": 1104
+   },
+   "ETH": {
+    "expected": 1104,
+    "present": 1104
+   },
+   "SOL": {
+    "expected": 1104,
+    "present": 1104
+   }
+  }
+ },
+ "days_without_any_bar": 0,
+ "daily_returns": {
+  "T_obs": 184,
+  "first": "2022-07-01 00:00:00+00:00",
+  "last": "2022-12-31 00:00:00+00:00",
+  "zero_return_days_share": 0.9293478260869565,
+  "acf1_rounded": -0.33
+ },
+ "damage_25": {
+  "triggered": false,
+  "consistent": true,
+  "first_bar_drawdown": null,
+  "first_bar_engine_halt": null
+ },
+ "provoked_halts_review_only": {
+  "0.02": {
+   "engine_first_halt": null,
+   "reconstructed_first": null,
+   "consistent": true,
+   "max_dd_post_trade_path": 0.013131495043898322
+  },
+  "0.03": {
+   "engine_first_halt": null,
+   "reconstructed_first": null,
+   "consistent": true,
+   "max_dd_post_trade_path": 0.013131495043898322
+  },
+  "0.05": {
+   "engine_first_halt": null,
+   "reconstructed_first": null,
+   "consistent": true,
+   "max_dd_post_trade_path": 0.013131495043898322
+  },
+  "0.08": {
+   "engine_first_halt": null,
+   "reconstructed_first": null,
+   "consistent": true,
+   "max_dd_post_trade_path": 0.013131495043898322
+  }
+ }
+}

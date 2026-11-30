@@ -1,0 +1,100 @@
+{
+ "seed": 777000001,
+ "boundaries": {
+  "independent": {
+   "alpha1": 0.0028668172873183018,
+   "c1": 2.762637842872529,
+   "c2": 1.8239795968844543
+  },
+  "forward_eval": {
+   "alpha1": 0.0028668172873183018,
+   "c1": 2.762637842872529,
+   "c2": 1.823979596323328
+  },
+  "mc_total_alpha": 0.0349898,
+  "mc_ci95": [
+   0.03490935703417529,
+   0.03507042159754667
+  ],
+  "mc_draws": 20000000
+ },
+ "size": {
+  "ar_0.30": {
+   "registered": 0.045,
+   "registered_ci95": [
+    0.042711857661655396,
+    0.04740465167221674
+   ],
+   "andrews_ar1_always": 0.0445,
+   "weekly_always": 0.04716666666666667,
+   "rule_acf_switch_to_weekly": 0.046266666666666664,
+   "share_paths_acf_gt_030_at_final": 0.4685,
+   "mean_acf1": 0.2969326901190315,
+   "corr_z1_z2": 0.7083589869470746
+  },
+  "ar_0.40": {
+   "registered": 0.04926666666666667,
+   "registered_ci95": [
+    0.04687482586040545,
+    0.05177392426506115
+   ],
+   "andrews_ar1_always": 0.0461,
+   "weekly_always": 0.0488,
+   "rule_acf_switch_to_weekly": 0.048633333333333334,
+   "share_paths_acf_gt_030_at_final": 0.9973666666666666,
+   "mean_acf1": 0.39641607502387965,
+   "corr_z1_z2": 0.7084670191037188
+  },
+  "ar_0.50": {
+   "registered": 0.05636666666666667,
+   "registered_ci95": [
+    0.05381325678498417,
+    0.05903367528274509
+   ],
+   "andrews_ar1_always": 0.049,
+   "weekly_always": 0.05053333333333333,
+   "rule_acf_switch_to_weekly": 0.05053333333333333,
+   "share_paths_acf_gt_030_at_final": 1.0,
+   "mean_acf1": 0.4956414081074466,
+   "corr_z1_z2": 0.7031798204247458
+  },
+  "trend_strategy_H0": {
+   "registered": 0.027133333333333332,
+   "registered_ci95": [
+    0.025354487823952727,
+    0.029033263195117613
+   ],
+   "andrews_ar1_always": 0.029066666666666668,
+   "weekly_always": 0.0218,
+   "rule_acf_switch_to_weekly": 0.027133333333333332,
+   "share_paths_acf_gt_030_at_final": 0.0005333333333333334,
+   "mean_acf1": -0.001498245421460839,
+   "corr_z1_z2": 0.6951935659574039
+  }
+ },
+ "power": {
+  "market_SR1.0": {
+   "realised_strategy_SR": 0.8107889048850353,
+   "registered": 0.259,
+   "weekly_always": 0.236625
+  },
+  "market_SR2.0": {
+   "realised_strategy_SR": 1.7754471972147832,
+   "registered": 0.745375,
+   "weekly_always": 0.721625
+  },
+  "market_SR3.0": {
+   "realised_strategy_SR": 2.824502824402362,
+   "registered": 0.9665,
+   "weekly_always": 0.963625
+  },
+  "ar0.4_SR1.0": {
+   "registered": 0.2305,
+   "rule": 0.22125
+  },
+  "ar0.4_SR2.0": {
+   "registered": 0.569,
+   "rule": 0.549375
+  }
+ }
+}

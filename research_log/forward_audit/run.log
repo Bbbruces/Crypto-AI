@@ -1,0 +1,6 @@
+size_corr done 27 s
+power_gs done 7 s
+gaps done 2 s
+days_for_80 done 16 s
+{"analytic": {"alpha1": 0.005574596680784527, "c1": 2.5379876034427817, "c2": 1.662106581823282, "alpha_total": 0.05000000000000001}, "seconds": 61.801501512527466}
+exit 0

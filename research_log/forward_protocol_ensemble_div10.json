@@ -1,0 +1,41 @@
+{
+ "alpha1": 0.005575,
+ "alpha2_incremental": 0.044425,
+ "alpha_one_sided_total": 0.05,
+ "annualisation_days": 365,
+ "benchmark": "BIN alle 70 gelijk (spot)",
+ "c1": 2.538,
+ "c2": 1.6621,
+ "c2_if_look1_not_held": 1.6449,
+ "candidate": "BIN ensemble gediversifieerd (10)",
+ "code_hash": "c5aa5a7ec3d21fc3343c5ab687f863dd3ab8d9879c49f7f60f7e8f4515d99ac3",
+ "economic_relevance": {
+  "cagr_positive": true,
+  "max_drawdown": 0.25,
+  "min_net_sharpe": 0.5
+ },
+ "futility_conditional_power": 0.1,
+ "harm_drawdown": 0.25,
+ "harm_z": -2.326,
+ "information_fraction_look1": 0.5,
+ "interim_days": 182,
+ "looks_days": [
+  365,
+  730
+ ],
+ "max_missing_bar_share": 0.05,
+ "min_days": 365,
+ "min_trades": 30,
+ "risk_free_rate": 0.0,
+ "secondary": {
+  "block": 21,
+  "comparison": "candidate vs benchmark, same days, paired moving-block bootstrap, descriptive only",
+  "reps": 2000,
+  "seed": 20261130
+ },
+ "spec_hash": "8e02e51a00ac6205bb6c61e64c4c513712fb651b7607aa2193b74f4ce34bc420",
+ "spending": "Lan-DeMets O'Brien-Fleming type",
+ "sr_alternative": 1.0,
+ "start": "2026-11-28 20:00:00+00:00",
+ "statistic": "one-sided HAC z of the mean daily net return (Bartlett, lags floor(4(T/100)^(2/9)))"
+}

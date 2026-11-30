@@ -1,0 +1,106 @@
+{
+ "R1_binding_harm_stop": {
+  "hard_drawdown": 0.25,
+  "trigger": "engine halted flag OR reconstructed drawdown >= 25% from the all-time-high equity"
+ },
+ "R1_interim_harm_z": {
+  "role": "reported warning only, never a stop",
+  "threshold": -2.326
+ },
+ "R3_rule_r": {
+  "acf1_not_decidable": 0.6,
+  "acf1_threshold": 0.3,
+  "andrews": "floor(1.1447 (a1 T)^(1/3)), a1 = 4 rho^2/((1-rho)^2 (1+rho)^2), rho clipped to +-0.97, cap T//4",
+  "applies_to": "every formal look (look 1, look 2); not the interim",
+  "boundaries": "unchanged (alpha-spending family, nominal alpha, c1, c2 rule)",
+  "weekly": "non-overlapping sums of 7 consecutive observed daily returns, remainder dropped",
+  "z_r": "min(z_NW_auto, z_Andrews_AR1, z_weekly_NW_auto)"
+ },
+ "R5_interim_max_missing_bar_share": 0.05,
+ "R5_interim_min_trades": 15,
+ "R5_interim_otherwise": "continue (interim not informative)",
+ "R6_final": {
+  "candidate_or_benchmark_reselection": false,
+  "extension_of_window": false,
+  "if_final_not_decidable": "inconclusive",
+  "repeat_test_same_window": false
+ },
+ "R7_data_freeze_days_after_look_end": 7,
+ "R8_hard_stop_semantics": {
+  "consistency": "consistent = false does not cancel a trigger; triggered = true with consistent = false is a valid stop",
+  "detection": "at 4h candle closes (engine marks; intrabar lows are not used, intrabar_stops = false)",
+  "engine_unchanged": "RiskManager / engine risk management are frozen and not modified",
+  "overshoot": "the realised drawdown at detection can exceed 25%",
+  "permanent": true,
+  "trigger": "engine halted flag OR reconstructed drawdown >= 25% from the all-time-high equity"
+ },
+ "amends": [
+  "forward_protocol_ensemble_div10.md (v1)",
+  "forward_protocol_ensemble_div10_amendment_1.md (v2)"
+ ],
+ "interim_futility": {
+  "binding": false,
+  "conditional_power": 0.1,
+  "requires": "R5 conditions",
+  "sr_alternative": 1.0
+ },
+ "unchanged_from_v2": {
+  "acf_lags": 5,
+  "alpha1": 0.002867,
+  "alpha2_incremental": 0.032133,
+  "alpha_nominal": 0.035,
+  "alpha_target_type1": 0.05,
+  "alpha_v1_superseded": 0.05,
+  "amends": "forward_protocol_ensemble_div10.md (v1)",
+  "annualisation_days": 365,
+  "benchmark": "BIN alle 70 gelijk (spot)",
+  "c1": 2.7626,
+  "c2": 1.824,
+  "c2_if_look1_not_held": 1.8119,
+  "c2_rule": "recomputed at the final look with rho = sqrt(T1_obs/T2_obs)",
+  "candidate": "BIN ensemble gediversifieerd (10)",
+  "code_hash": "c5aa5a7ec3d21fc3343c5ab687f863dd3ab8d9879c49f7f60f7e8f4515d99ac3",
+  "economic_relevance": {
+   "cagr_positive": true,
+   "max_drawdown": 0.25,
+   "min_net_sharpe": 0.5
+  },
+  "first_day": "2026-11-29",
+  "futility_conditional_power": 0.1,
+  "harm_drawdown": 0.25,
+  "harm_reference": "all-time-high account equity since run start (initial cash), every 4h bar close",
+  "harm_z": -2.326,
+  "information": "observed UTC days with >= 1 bar / 730",
+  "information_fraction_look1_planned": 0.5,
+  "interim_calendar_days": 182,
+  "looks_calendar_days": [
+   365,
+   730
+  ],
+  "max_information_days": 730,
+  "max_missing_bar_share": 0.05,
+  "min_calendar_days": 365,
+  "min_trades": 30,
+  "missing_bar_denominator": "3 spot symbols x 6 bars x calendar days in [first_day, look end)",
+  "risk_free_rate": 0.0,
+  "secondary": {
+   "block": 21,
+   "comparison": "candidate vs benchmark, same days, paired moving-block bootstrap, descriptive only",
+   "reps": 2000,
+   "seed": 20261130
+  },
+  "spec_hash": "8e02e51a00ac6205bb6c61e64c4c513712fb651b7607aa2193b74f4ce34bc420",
+  "spending": "Lan-DeMets O'Brien-Fleming type",
+  "sr_alternative": 1.0,
+  "start": "2026-11-28 20:00:00+00:00",
+  "statistic": "one-sided HAC z of the mean daily net return (Bartlett, lags floor(4(T/100)^(2/9)))",
+  "symbols": [
+   "BTCUSDT",
+   "ETHUSDT",
+   "SOLUSDT"
+  ],
+  "trades_definition": "venue.trades at the last bar before the look end minus venue.trades at the last bar <= START",
+  "version": 2
+ },
+ "version": 3
+}

@@ -1,0 +1,59 @@
+{
+ "cp_check": {
+  "-1.5": {
+   "vectorised": 0.040550886189932855,
+   "forward_eval": 0.040550886189932855,
+   "mc": 0.040814
+  },
+  "-1.0": {
+   "vectorised": 0.07267130532789412,
+   "forward_eval": 0.07267130532789412,
+   "mc": 0.0727485
+  },
+  "-0.5": {
+   "vectorised": 0.1213967162390639,
+   "forward_eval": 0.1213967162390639,
+   "mc": 0.121354
+  },
+  "0.0": {
+   "vectorised": 0.18946075704629473,
+   "forward_eval": 0.18946075704629473,
+   "mc": 0.1892115
+  },
+  "0.5": {
+   "vectorised": 0.27701325550590794,
+   "forward_eval": 0.27701325550590794,
+   "mc": 0.2764685
+  },
+  "1.0": {
+   "vectorised": 0.3807203517843173,
+   "forward_eval": 0.3807203517843173,
+   "mc": 0.3812825
+  }
+ },
+ "z_futility_threshold": -0.6969796112605394,
+ "interim_sharpe_equivalent_of_threshold": -0.9870310436270727,
+ "oc_bootstrap_block20": {
+  "SR0.0": {
+   "interim_harm": 0.1788,
+   "interim_futility": 0.22685,
+   "success_without_interim": 0.0275,
+   "success_with_interim": 0.02485,
+   "success_look1": 0.00075
+  },
+  "SR1.0": {
+   "interim_harm": 0.0477,
+   "interim_futility": 0.17185,
+   "success_without_interim": 0.23095,
+   "success_with_interim": 0.2129,
+   "success_look1": 0.0086
+  },
+  "SR2.0": {
+   "interim_harm": 0.0,
+   "interim_futility": 0.02375,
+   "success_without_interim": 0.79545,
+   "success_with_interim": 0.78545,
+   "success_look1": 0.0836
+  }
+ }
+}
