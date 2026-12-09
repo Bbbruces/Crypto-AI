@@ -1,0 +1,30 @@
+# Smart Money Engine, SM1 (data foundation). Read-only data collection, no trading.
+# Override with config/local_smart_money.toml (gitignored via config/local*.toml).
+
+[api]
+info_url = "https://api.hyperliquid.xyz/info"
+leaderboard_url = "https://stats-data.hyperliquid.xyz/Mainnet/leaderboard"  # unofficial, used only to seed candidates
+timeout_s = 60.0
+max_retries = 5
+backoff_s = 2.0
+# Official limit: 1200 weight per minute per IP. Keep headroom for other tools on the same IP.
+weight_budget_per_min = 900
+
+[api.page_size]             # measured on 9 Dec 2026 (SM1.0 probe); pagination never relies on them alone
+userFillsByTime = 2000
+userNonFundingLedgerUpdates = 2000
+userFunding = 500
+fundingHistory = 500
+candleSnapshot = 5000
+
+[storage]
+db_path = "data_cache/smart_money/sm1.sqlite"
+
+[discovery]
+max_candidates = 300
+max_fills_per_day = 500       # above this an account is treated as high-frequency / market maker
+min_history_days = 180
+
+[collect]
+position_poll_s = 120
+market_snapshot_s = 300
