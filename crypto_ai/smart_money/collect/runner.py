@@ -198,13 +198,15 @@ class Collector:
                 self.enqueue_due(self.client.now_ms())
             while True:
                 now = self.client.now_ms()
-                if self.is_due("positions", now) and not (once and self.stats["position_polls"]):
-                    self.poll_all_positions()  # --once: one poll round (after discovery on a fresh db)
+                if not once and self.is_due("positions", now):
+                    self.poll_all_positions()
                 if not once:
                     self.enqueue_due(now)
                 if self.queue:
                     self.run_unit(self.queue.popleft())
                 elif once:
+                    if self.is_due("positions", self.client.now_ms()):
+                        self.poll_all_positions()  # --once: one round at the end, after discovery and backfill
                     break
                 else:
                     self.sleep(self._idle_s(now))

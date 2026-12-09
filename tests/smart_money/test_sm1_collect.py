@@ -244,11 +244,14 @@ def test_runner_once_end_to_end_survives_a_failing_trader(tmp_path):
     n_calls = len(fake.calls)
     res2 = Collector(cfg, store, client).run(once=True)
     assert res2["units"] == 0 and len(fake.calls) == n_calls
-    # positions are due again after position_poll_s, and A1 is tracked now
+    # --once polls positions at the END, so traders tracked by this run's discovery are polled too
+    assert res["position_polls"] >= 1
+    assert store.db.execute("SELECT coin, szi FROM raw_positions WHERE address=?", (A1,)).fetchall() == [("BTC", "1.0")]
+    # positions are due again after position_poll_s
     clock.ms += cfg.collect.position_poll_s * 1000
     res3 = Collector(cfg, store, client).run(once=True)
     assert res3["position_polls"] == 1 and set(res3["jobs_done"]) == {"positions"}
-    assert store.db.execute("SELECT coin, szi FROM raw_positions WHERE address=?", (A1,)).fetchall() == [("BTC", "1.0")]
+    assert store.db.execute("SELECT COUNT(*) FROM raw_positions WHERE address=?", (A1,)).fetchone()[0] == 2
 
 
 def test_runner_loop_polls_between_slices_and_stops_on_ctrl_c(tmp_path):
