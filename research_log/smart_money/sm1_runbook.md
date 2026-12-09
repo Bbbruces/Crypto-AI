@@ -24,6 +24,9 @@ slices between position polls; expect the first hours to be backfill-heavy (rate
 1,200 weight/min, the client uses 900). Keep the PC awake: sleep creates gaps, which are
 reported, never filled.
 
+To stop a running `collect`, press **Ctrl+Break** in its console window (Ctrl+C is not always
+delivered on Windows). State is saved; the next start resumes.
+
 ## Inspect
 ```powershell
 python -m crypto_ai.smart_money quality            # Markdown + JSON report + acceptance checks

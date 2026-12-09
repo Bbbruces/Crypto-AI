@@ -65,7 +65,7 @@ def portfolio_metrics(portfolio: list, now_ms: int) -> dict:
             m[f"{prefix}pnl_{days}d"] = val
             m[f"{prefix}pnl_{days}d_base_ms"] = base
         m[f"{prefix}pnl_all_time"] = to_float(hist[-1][1]) if hist else None
-    for period in ("day", "week", "month", "allTime"):
+    for period in ("day", "week", "month", "allTime", "perpMonth", "perpAllTime"):
         m[f"vlm_{period}"] = to_float((periods.get(period) or {}).get("vlm"))
     return m
 
@@ -78,7 +78,8 @@ def screen_trader(client: InfoClient, store: SmartMoneyStore, cfg: SmartMoneyCon
     now = client.now_ms()
     data: dict = {"leaderboard_rank": leaderboard_rank,
                   "params": {"min_history_days": d.min_history_days, "max_fills_per_day": d.max_fills_per_day,
-                             "fill_probe_hours": d.fill_probe_hours}}
+                             "fill_probe_hours": d.fill_probe_hours,
+                             "min_perp_vlm_month": d.min_perp_vlm_month}}
     reasons: list[str] = []
     rid = None
     try:
@@ -95,6 +96,11 @@ def screen_trader(client: InfoClient, store: SmartMoneyStore, cfg: SmartMoneyCon
             reasons.append("no_history")
         elif data["history_days"] < d.min_history_days:
             reasons.append("history_too_short")
+        # vault / treasury accounts top the pnl leaderboard without trading perps (smoke test 9 Dec 2026)
+        if not (data.get("vlm_perpAllTime") or 0) > 0:
+            reasons.append("no_perp_activity")
+        elif not (data.get("vlm_perpMonth") or 0) > d.min_perp_vlm_month:
+            reasons.append("inactive_last_month")
     data["high_frequency"] = None
     if not reasons:  # the probe costs weight: only spend it on otherwise eligible accounts
         page_size = cfg.api.page_size["userFillsByTime"]

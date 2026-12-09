@@ -89,7 +89,8 @@ def build_report(store: SmartMoneyStore, cfg: SmartMoneyConfig, *, now_ms: int |
 
     # ---- markets --------------------------------------------------------------------------
     snap_times = [r[0] for r in db.execute("SELECT DISTINCT fetched_at_ms FROM market_snapshots ORDER BY 1")]
-    coins = [r[0] for r in db.execute("SELECT DISTINCT coin FROM market_snapshots WHERE dex='' ORDER BY 1")]
+    coins = list(c.market_coins) or [r[0] for r in db.execute(
+        "SELECT DISTINCT coin FROM market_snapshots WHERE dex='' ORDER BY 1")]
     candle_gaps, funding_gaps = {}, {}
     step = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}.get(c.candle_interval, 3600)
     for coin in coins:

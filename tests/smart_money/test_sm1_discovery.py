@@ -119,3 +119,15 @@ def test_screen_records_unreachable_portfolio(tmp_path):
     assert d["reasons"] == ["portfolio_unreachable"] and "422" in d["portfolio_error"]
     assert [r[4] for r in store.responses(user=A2)] == [422]  # the failure is archived
     assert tracked_traders(store, 10) == [A1]
+
+
+def test_screen_rejects_accounts_without_perp_volume(tmp_path):
+    """Smoke-test finding: vault/treasury accounts rank high on pnl but never trade perps."""
+    from crypto_ai.smart_money.discovery.screen import screen_trader
+
+    from .hl_fakes import A1, DAY, NOW, make_portfolio, setup
+
+    cfg, store, client, fake, clock = setup(tmp_path)
+    fake.portfolio[A1] = make_portfolio(NOW - 400 * DAY, vlm="0.0")
+    data = screen_trader(client, store, cfg, A1)
+    assert data["eligible"] is False and "no_perp_activity" in data["reasons"]

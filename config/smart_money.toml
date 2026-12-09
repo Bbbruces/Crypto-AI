@@ -23,6 +23,7 @@ db_path = "data_cache/smart_money/sm1.sqlite"
 [discovery]
 max_candidates = 300
 max_fills_per_day = 500       # above this an account is treated as high-frequency / market maker
+min_perp_vlm_month = 0.0      # perp volume in the last month must exceed this (rejects vault/treasury accounts)
 min_history_days = 180
 # Candidate selection: rank by pnl of one leaderboard window (never by volume), after filters.
 rank_window = "allTime"       # day | week | month | allTime
@@ -47,6 +48,7 @@ candle_backfill_bars = 5000   # only the most recent 5000 candles exist
 market_coins = []             # empty = all listed main-dex perps
 max_errors_in_stats = 200
 retry_after_error_s = 900     # a job that had errors is retried after this, not after its full interval
+account_history_backfill_days = 180  # first sync of ledger + user funding starts this far back
 
 [reconstruct]
 # Position sizes match when |a - b| <= max(abs_tol, rel_tol * max(|a|, |b|)). Strings: parsed as Decimal.

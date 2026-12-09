@@ -11,6 +11,7 @@ Core rule: a position that already exists when our data begins is a ``BASELINE``
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from typing import Any
@@ -165,22 +166,71 @@ def replay_coin(fills: list[Fill], polls: list[Poll], *, rel_tol: Decimal, abs_t
 
 def _replay(fills, polls, rel_tol, abs_tol, coverage) -> CoinResult:
     res = CoinResult()
-    items: list[tuple] = []
+    groups: dict[int, list[Fill]] = defaultdict(list)
     for f in fills:
-        items.append(((f.time_ms, 0, f.tid, f.hash or "", f.oid if f.oid is not None else -1), "fill", f))
+        groups[f.time_ms].append(f)
+    items: list[tuple] = []
+    for t, group in groups.items():
+        group.sort(key=lambda f: (f.tid, f.hash or "", f.oid if f.oid is not None else -1))
+        items.append(((t, 0, 0), "fills", group))
     for p in polls:
-        items.append(((p.cutoff_ms, 1, p.fetched_at_ms, "", 0), "poll", p))
+        items.append(((p.cutoff_ms, 1, p.fetched_at_ms), "poll", p))
     items.sort(key=lambda it: it[0])
 
     first_fill_ms = min((f.time_ms for f in fills), default=None)
     state: Decimal | None = None   # None: nothing known yet about this position
 
     for _, kind, obj in items:
-        if kind == "fill":
-            state = _apply_fill(res, obj, state, rel_tol, abs_tol)
+        if kind == "fills":
+            for f in _chain_order(obj, state, rel_tol, abs_tol):
+                state = _apply_fill(res, f, state, rel_tol, abs_tol)
         else:
             state = _apply_poll(res, obj, state, rel_tol, abs_tol, first_fill_ms, coverage)
     return res
+
+
+def _fill_end(f: Fill) -> Decimal | None:
+    if f.start_position is None:
+        return None
+    sz = to_dec(f.sz)
+    return to_dec(f.start_position) + (sz if f.side == "B" else -sz)
+
+
+def _chain_order(group: list[Fill], state: Decimal | None, rel_tol, abs_tol) -> list[Fill]:
+    """Order fills that share one millisecond by chaining startPosition.
+
+    ``tid`` is not chronological within a millisecond (live smoke test, 9 Dec 2026), but each fill's
+    startPosition must equal the previous fill's end. Greedy and deterministic: at each step take the
+    first fill (tid order) whose startPosition matches the current size; without a known size, start
+    with the fill whose startPosition is no other fill's end. Falls back to tid order if nothing fits.
+    """
+    if len(group) == 1:
+        return group
+    remaining = list(group)
+    out: list[Fill] = []
+    cur = state
+    if cur is None:
+        ends = [_fill_end(f) for f in remaining]
+        for i, f in enumerate(remaining):
+            if f.start_position is None:
+                continue
+            sp = to_dec(f.start_position)
+            if not any(j != i and e is not None and sizes_match(sp, e, rel_tol, abs_tol) for j, e in enumerate(ends)):
+                cur = sp
+                break
+    while remaining:
+        pick = None
+        if cur is not None:
+            for f in remaining:
+                if f.start_position is not None and sizes_match(to_dec(f.start_position), cur, rel_tol, abs_tol):
+                    pick = f
+                    break
+        if pick is None:
+            pick = remaining[0]
+        remaining.remove(pick)
+        out.append(pick)
+        cur = _fill_end(pick)
+    return out
 
 
 def _apply_fill(res: CoinResult, f: Fill, state: Decimal | None, rel_tol, abs_tol) -> Decimal:

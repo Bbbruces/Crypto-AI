@@ -167,6 +167,11 @@ class Collector:
         self.pending[unit.job] -= 1
         if self.pending[unit.job] == 0:
             self.mark_done(unit.job)
+            log.info("job %s done (units so far %d, errors %d, weight %d)", unit.job, self.stats["units"],
+                     self.stats["errors"], self.client.stats["weight"])
+        elif self.stats["units"] % 25 == 0:
+            log.info("progress: %d units, %d queued, last %s %s, errors %d, weight %d", self.stats["units"],
+                     len(self.queue), unit.job, unit.key, self.stats["errors"], self.client.stats["weight"])
 
     def poll_all_positions(self) -> None:
         traders = tracked_traders(self.store, self.max_traders)
@@ -193,8 +198,8 @@ class Collector:
                 self.enqueue_due(self.client.now_ms())
             while True:
                 now = self.client.now_ms()
-                if self.is_due("positions", now):
-                    self.poll_all_positions()
+                if self.is_due("positions", now) and not (once and self.stats["position_polls"]):
+                    self.poll_all_positions()  # --once: one poll round (after discovery on a fresh db)
                 if not once:
                     self.enqueue_due(now)
                 if self.queue:

@@ -307,3 +307,14 @@ def test_failed_job_is_retried_sooner_and_positions_wait_for_traders(tmp_path):
     assert col.is_due("discovery", t[0] + cfg.collect.retry_after_error_s * 1000)
     col.mark_done("discovery")  # clean run: full interval again
     assert not col.is_due("discovery", t[0] + cfg.collect.retry_after_error_s * 1000)
+
+
+def test_first_ledger_sync_starts_at_backfill_window(tmp_path):
+    from crypto_ai.smart_money.collect.ledger import sync_ledger
+
+    from .hl_fakes import A1, DAY, NOW, setup
+
+    cfg, store, client, fake, clock = setup(tmp_path)
+    sync_ledger(client, store, cfg, A1)
+    reqs = [json.loads(r[2]) for r in store.responses(endpoint="info:userNonFundingLedgerUpdates")]
+    assert reqs and reqs[0]["startTime"] >= NOW - cfg.collect.account_history_backfill_days * DAY - DAY

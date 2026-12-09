@@ -33,6 +33,7 @@ class StorageConfig:
 class DiscoveryConfig:
     max_candidates: int = 300
     max_fills_per_day: int = 500
+    min_perp_vlm_month: float = 0.0
     min_history_days: int = 180
     # Candidate selection from the leaderboard (never by volume: volume selects market makers).
     rank_window: str = "allTime"          # day | week | month | allTime: rank by this window's pnl
@@ -59,6 +60,7 @@ class CollectConfig:
     market_coins: list = field(default_factory=list)  # empty = all listed main-dex perps
     max_errors_in_stats: int = 200
     retry_after_error_s: int = 900
+    account_history_backfill_days: int = 180
 
 
 @dataclass

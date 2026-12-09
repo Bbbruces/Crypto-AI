@@ -11,7 +11,10 @@ from .common import max_time, page_forward
 def sync_funding(client: InfoClient, store: SmartMoneyStore, cfg: SmartMoneyConfig, address: str,
                  max_pages: int | None = None) -> dict:
     address = address.lower()
-    start = max_time(store, "funding_payments", "address=?", (address,)) or 0
+    # first sync starts collect.account_history_backfill_days back, not at 0: vault/treasury-like accounts
+    # have hundreds of thousands of ledger rows (smoke test 9 Dec 2026)
+    floor = client.now_ms() - cfg.collect.account_history_backfill_days * 86_400_000
+    start = max_time(store, "funding_payments", "address=?", (address,)) or floor
     new = 0
 
     def on_page(items, fetched, rid):

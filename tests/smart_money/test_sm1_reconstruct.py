@@ -267,3 +267,28 @@ def test_digest_deterministic_and_sensitive(store):
         db.execute("UPDATE raw_fills SET sz='2.5' WHERE tid=2")
     rebuild_position_events(store, config=CFG)
     assert position_events_digest(store) != d1
+
+
+def test_same_ms_fills_are_chained_by_start_position_not_tid(tmp_path):
+    """Smoke-test finding: tid is not chronological within one millisecond."""
+    from crypto_ai.smart_money.reconstruct import rebuild_position_events
+    from crypto_ai.smart_money.store import SmartMoneyStore
+
+    store = SmartMoneyStore(tmp_path / "c.sqlite")
+    a = "0x" + "c1" * 20
+    # real order: 0 -> 0.00462 (tid 30) -> 0.00474 (tid 10) -> -0.00338 (tid 20)
+    fills = [
+        {"tid": 10, "time": 1000, "side": "B", "sz": "0.00012", "startPosition": "0.00462"},
+        {"tid": 20, "time": 1000, "side": "A", "sz": "0.00812", "startPosition": "0.00474"},
+        {"tid": 30, "time": 1000, "side": "B", "sz": "0.00462", "startPosition": "0"},
+        {"tid": 40, "time": 1000, "side": "A", "sz": "1", "startPosition": "5", "coin": "@107"},  # spot: ignored
+    ]
+    store.add_fills(a, [dict(hash=f"0x{f['tid']}", oid=f["tid"], coin=f.get("coin", "BTC"), px="100", dir="x",
+                             closedPnl="0", fee="0", feeToken="USDC", crossed=True, **{k: v for k, v in f.items()
+                                                                                         if k != "coin"})
+                        for f in fills], 2000, None)
+    stats = rebuild_position_events(store, a)
+    rows = store.db.execute("SELECT coin, event_type, prev_szi, new_szi FROM position_events ORDER BY seq").fetchall()
+    assert rows == [("BTC", "OPEN_LONG", "0", "0.00462"), ("BTC", "INCREASE_LONG", "0.00462", "0.00474"),
+                    ("BTC", "REVERSE", "0.00474", "-0.00338")]
+    assert "STATE_CORRECTION" not in stats["traders"][a]["events"]

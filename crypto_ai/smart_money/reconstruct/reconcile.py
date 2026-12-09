@@ -31,10 +31,12 @@ def _coverage(db, address: str) -> str:
     return "complete" if row[0] == 1 else "incomplete"
 
 
+# Spot fills (coins '@<index>' or 'BASE/QUOTE') are excluded: SM1 reconstructs perp positions only. Spot fees
+# are paid in the base token, so their startPosition chain drifts by the fee on every fill (smoke test 9 Dec 2026).
 def _load(db, address: str) -> dict[tuple[str, str], tuple[list[Fill], list[Poll]]]:
     by_coin: dict[tuple[str, str], tuple[list[Fill], list[Poll]]] = defaultdict(lambda: ([], []))
     for r in db.execute("SELECT dex, coin, tid, hash, oid, time_ms, side, px, sz, start_position, dir, extra_json,"
-                        " first_fetched_ms FROM raw_fills WHERE address=?"
+                        " first_fetched_ms FROM raw_fills WHERE address=? AND coin NOT LIKE '@%' AND coin NOT LIKE '%/%'"
                         " ORDER BY dex, coin, time_ms, tid, hash, oid", (address,)):
         by_coin[(r[0], r[1])][0].append(Fill(*r[2:]))
     for r in db.execute("SELECT dex, coin, fetched_at_ms, exchange_time_ms, szi, entry_px FROM raw_positions"
