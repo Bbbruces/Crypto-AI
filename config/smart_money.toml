@@ -24,7 +24,31 @@ db_path = "data_cache/smart_money/sm1.sqlite"
 max_candidates = 300
 max_fills_per_day = 500       # above this an account is treated as high-frequency / market maker
 min_history_days = 180
+# Candidate selection: rank by pnl of one leaderboard window (never by volume), after filters.
+rank_window = "allTime"       # day | week | month | allTime
+min_account_value = 10000.0
+min_rank_pnl = 0.0            # pnl in rank_window must be > this
+fill_probe_hours = 24         # screen: one userFillsByTime page (<= 2000 fills) over this look-back
 
 [collect]
 position_poll_s = 120
 market_snapshot_s = 300
+max_traders = 100             # tracked = eligible screened traders (+ source 'manual'), best rank first
+discovery_s = 86400           # leaderboard + screen
+trader_refresh_s = 1800       # fills, ledger, funding per tracked trader
+market_refresh_s = 3600       # fundingHistory + 1h candles per coin
+perp_dexs_s = 86400
+slice_pages = 3               # pages per work unit; position polls run between units
+fills_backfill_start_ms = 0
+coverage_tolerance_days = 1.0 # oldest fill must be this close to account start for complete=1
+funding_history_backfill_days = 60   # 365 would cost ~190k weight (~3.5 h of budget)
+candle_interval = "1h"
+candle_backfill_bars = 5000   # only the most recent 5000 candles exist
+market_coins = []             # empty = all listed main-dex perps
+max_errors_in_stats = 200
+retry_after_error_s = 900     # a job that had errors is retried after this, not after its full interval
+
+[reconstruct]
+# Position sizes match when |a - b| <= max(abs_tol, rel_tol * max(|a|, |b|)). Strings: parsed as Decimal.
+rel_tol = "1e-9"
+abs_tol = "1e-12"
