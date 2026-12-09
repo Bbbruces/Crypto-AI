@@ -112,6 +112,17 @@ def cmd_rebuild_events(args) -> None:
     print(json.dumps({"digest": digest, "stats": stats}, indent=2, default=str))
 
 
+def cmd_quality(args) -> None:
+    """SM1.5: data-quality report (Markdown + JSON) incl. the measurable SM1 acceptance checks."""
+    from .quality import write_report
+
+    cfg, store = _open(args)
+    md, js, rep = write_report(store, cfg, args.out)
+    print(f"report: {md}\njson:   {js}\nacceptance passed: {rep['acceptance_passed']}")
+    for k, v in rep["acceptance"].items():
+        print(f"  {'pass' if v else 'FAIL'}  {k}")
+
+
 def cmd_backfill_fills(args) -> None:
     """SM1.3: sync fills to the present for one address or all tracked traders, print coverage."""
     from .collect.common import tracked_traders
@@ -152,6 +163,9 @@ def main(argv: list[str] | None = None) -> None:
     c.add_argument("--once", action="store_true", help="run every due job once and exit")
     c.add_argument("--max-traders", type=int, default=None, help="override collect.max_traders")
     c.set_defaults(func=cmd_collect)
+    q = sub.add_parser("quality", help="SM1.5: data-quality report + acceptance checks")
+    q.add_argument("--out", default="data_cache/smart_money/reports")
+    q.set_defaults(func=cmd_quality)
     r = sub.add_parser("rebuild-events", help="SM1.4: rebuild position_events from raw data")
     r.add_argument("--address")
     r.set_defaults(func=cmd_rebuild_events)

@@ -37,10 +37,10 @@ data, raw archive, position reconstruction, data-quality reporting. No signals, 
 |---|---|---|
 | SM1.0 | Live probe of all endpoints | done 9 Dec 2026 |
 | SM1.1 | Client, weight limiter, pagination, archive, schema, config | done |
-| SM1.2 | Discovery: leaderboard seed, portfolio screen, HFT filter | |
-| SM1.3 | Collectors: positions, fills, funding, ledger, market, candles | |
-| SM1.4 | Position reconstruction + reconciliation | |
-| SM1.5 | Data-quality report, 14-day live run | |
+| SM1.2 | Discovery: leaderboard seed, portfolio screen, HFT filter | done (offline tests) |
+| SM1.3 | Collectors: positions, fills, funding, ledger, market, candles | done (offline tests) |
+| SM1.4 | Position reconstruction + reconciliation | done |
+| SM1.5 | Data-quality report (done), 14-day live run (pending) | |
 
 ## Acceptance criteria
 1. ≥300 candidates archived daily; ≥100 pass the data-availability screen.
