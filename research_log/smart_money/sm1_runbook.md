@@ -1,4 +1,17 @@
-# SM1 runbook (Windows)
+# SM1 runbook
+
+## Production: Linux VPS (chosen 10 Dec 2026)
+Fresh Ubuntu 24.04 server (e.g. Hetzner CX33 / CPX22, >= 4 GB RAM, >= 80 GB disk, EU location). As root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Bbbruces/Crypto-AI/sm1/data-foundation/deploy/sm1_vps_setup.sh | bash
+```
+It installs Python, clones this branch, runs the SM1 tests, creates the database and starts two
+systemd units: `sm1-collect` (always on, restarts on failure, stops cleanly on SIGINT) and
+`sm1-quality.timer` (daily report 06:00 UTC). Re-run it to update the code. Logs:
+`journalctl -u sm1-collect -f`.
+
+# Windows (development / smoke tests)
 
 All commands are read-only towards Hyperliquid (public info endpoints, no keys, no orders).
 
